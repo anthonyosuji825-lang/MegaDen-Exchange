@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import LogoMark from './LogoMark'
+import { useFestive } from '@/lib/useFestive'
 import {
   HomeIcon, PackageIcon, WalletIcon, UserIcon,
   PhoneIcon, SubsIcon, BoostIcon, VpnIcon, BillsIcon, LogoutIcon, MailIcon, GlobeIcon,
@@ -30,6 +31,7 @@ const SERVICE_ITEMS = [
 
 export default function DesktopSidebar({ profile, onLogout }) {
   const pathname = usePathname()
+  const festive = useFestive()
   const firstName = profile?.full_name?.split(' ')[0] || 'User'
 
   const renderLink = (item) => {
@@ -54,7 +56,7 @@ export default function DesktopSidebar({ profile, onLogout }) {
       `}</style>
 
       <Link href="/dashboard" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textDecoration: 'none', padding: '0 0.4rem', marginBottom: '1.8rem' }}>
-        <LogoMark size={30} />
+        <LogoMark size={30} festive={festive.active} />
         <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>Mega<span style={{ color: 'var(--gold)' }}>Den</span></span>
       </Link>
 

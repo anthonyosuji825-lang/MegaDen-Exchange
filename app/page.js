@@ -20,16 +20,19 @@ function LogoMark({ size = 32 }) {
 }
 
 const stats = [
-  { num: '15K+', label: 'Happy Customers' },
-  { num: '50+', label: 'Countries' },
-  { num: '99%', label: 'Success Rate' },
+  { num: '40+', label: 'Countries' },
+  { num: 'Instant', label: 'Delivery' },
+  { num: '₦', label: 'Naira Payments' },
   { num: '24/7', label: 'Support' },
 ]
 
 const services = [
   { icon: <PhoneIcon />, title: 'Foreign Numbers', desc: 'Real virtual numbers from USA, UK, Canada & 40+ countries for any SMS verification.', tag: '40+ Countries', color: 'rgba(108,78,242,0.12)', tagColor: 'var(--purple2)' },
-  { icon: <LogIcon />, title: 'Social Media Logs', desc: 'Verified accounts across all major platforms — Facebook, Instagram, TikTok, Gmail & more.', tag: 'All Platforms', color: 'rgba(240,180,41,0.1)', tagColor: 'var(--gold)' },
+  { icon: <MailIcon />, title: 'Email OTP', desc: 'Temporary email addresses that receive your verification codes instantly.', tag: 'Instant codes', color: 'rgba(70,135,255,0.12)', tagColor: '#4687ff' },
+  { icon: <SimIcon />, title: 'Travel eSIM', desc: 'Mobile data for 100+ destinations. No SIM swap, no roaming bills.', tag: '100+ Destinations', color: 'rgba(167,139,250,0.12)', tagColor: '#a78bfa' },
+  { icon: <GlobeIcon />, title: 'Residential Proxies', desc: 'Real residential IPs worldwide for browsing, testing and account safety.', tag: 'Worldwide IPs', color: 'rgba(45,212,191,0.12)', tagColor: '#2dd4bf' },
   { icon: <BoostIcon />, title: 'Account Boosting', desc: 'Grow your social media presence with real follower boosts and engagement packages.', tag: 'All Platforms', color: 'rgba(29,158,117,0.1)', tagColor: '#34d399' },
+  { icon: <BillsIcon />, title: 'Bills & VPN', desc: 'Airtime, data, TV and electricity top-ups, plus VPN subscriptions, paid from your wallet.', tag: 'Pay in Naira', color: 'rgba(240,180,41,0.1)', tagColor: 'var(--gold)' },
 ]
 
 const platforms = [
@@ -47,8 +50,8 @@ const platforms = [
 
 const steps = [
   { num: '01', title: 'Create Your Account', desc: 'Sign up in seconds. Your account comes with a built-in wallet and full order history.' },
-  { num: '02', title: 'Fund Your Wallet', desc: 'Top up via Paystack or Flutterwave — card, bank transfer, or USSD.' },
-  { num: '03', title: 'Browse & Purchase', desc: 'Pick your desired numbers, social media logs, or boosting package instantly.' },
+  { num: '02', title: 'Fund Your Wallet', desc: 'Top up with Paystack — card, bank transfer, or USSD.' },
+  { num: '03', title: 'Browse & Purchase', desc: 'Pick your numbers, emails, eSIMs, proxies or boosting package instantly.' },
   { num: '04', title: 'Instant Delivery', desc: 'Receive your purchase directly in your dashboard. No waiting, no stress.' },
 ]
 
@@ -364,12 +367,12 @@ export default function Home() {
           Your Gateway to{' '}
           <span style={{ color: 'var(--purple2)' }}>Foreign Numbers</span>
           {' '}&amp;{' '}
-          <span style={{ color: 'var(--gold)' }}>Social Accounts</span>
+          <span style={{ color: 'var(--gold)' }}>Digital Services</span>
         </h1>
 
         {/* Subtext */}
         <p className="hero-sub" style={{ color: 'var(--muted)', fontSize: '1.05rem', maxWidth: '520px', lineHeight: 1.75, marginBottom: '2rem', fontFamily: 'Inter, sans-serif', fontWeight: 400, animation: mounted ? 'fadeUp 0.6s ease 0.2s both' : 'none' }}>
-          Buy verified foreign virtual numbers, social media logs, and boost your online presence — fast, secure, and affordable.
+          Buy foreign virtual numbers, temporary emails, travel eSIMs and proxies, and boost your online presence — fast, secure, and affordable in Naira.
         </p>
 
         {/* CTAs */}
@@ -436,8 +439,8 @@ export default function Home() {
       <section id="platforms" style={{ background: 'var(--navy2)', padding: '5rem 1.5rem', textAlign: 'center' }}>
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
           <div style={{ fontSize: '0.72rem', letterSpacing: '3px', textTransform: 'uppercase', color: 'var(--purple2)', fontWeight: 600, marginBottom: '0.8rem', fontFamily: 'Inter, sans-serif' }}>Supported platforms</div>
-          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: 'clamp(1.8rem, 5vw, 2.8rem)', fontWeight: 800, color: 'var(--text)', letterSpacing: '-1px', marginBottom: '0.8rem' }}>Every Major Platform Covered</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '0.97rem', marginBottom: '3rem', fontFamily: 'Inter, sans-serif' }}>We stock accounts and services for all the platforms that matter.</p>
+          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: 'clamp(1.8rem, 5vw, 2.8rem)', fontWeight: 800, color: 'var(--text)', letterSpacing: '-1px', marginBottom: '0.8rem' }}>Works With Every Major Platform</h2>
+          <p style={{ color: 'var(--muted)', fontSize: '0.97rem', marginBottom: '3rem', fontFamily: 'Inter, sans-serif' }}>Get verification numbers and growth services for all the platforms that matter.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.7rem', justifyContent: 'center' }}>
             {platforms.map((p) => (
               <div key={p.name} className="platform-chip"
@@ -503,8 +506,8 @@ export default function Home() {
           </Link>
           <div style={{ color: 'var(--muted)', fontSize: '0.8rem', fontFamily: 'Inter, sans-serif' }}>© 2026 MegaDen Exchange. All rights reserved.</div>
           <div style={{ display: 'flex', gap: '1.5rem' }}>
-            {['Privacy', 'Terms', 'Support'].map(link => (
-              <a key={link} href="#" style={{ color: 'var(--muted)', fontSize: '0.82rem', textDecoration: 'none', fontFamily: 'Inter, sans-serif', transition: 'color 0.2s' }}
+            {[['Privacy', '#'], ['Terms', '#'], ['Support', 'https://wa.me/17656822078']].map(([link, href]) => (
+              <a key={link} href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} style={{ color: 'var(--muted)', fontSize: '0.82rem', textDecoration: 'none', fontFamily: 'Inter, sans-serif', transition: 'color 0.2s' }}
                 onMouseEnter={e => e.target.style.color = 'var(--text)'}
                 onMouseLeave={e => e.target.style.color = 'var(--muted)'}>
                 {link}
@@ -520,8 +523,17 @@ export default function Home() {
 function PhoneIcon() {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="17" r="1"/></svg>
 }
-function LogIcon() {
-  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+function MailIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+}
+function SimIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><rect x="9" y="12" width="6" height="6" rx="1"/></svg>
+}
+function GlobeIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+}
+function BillsIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 2h16v20l-3-2-3 2-2-2-2 2-3-2-3 2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
 }
 function BoostIcon() {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>

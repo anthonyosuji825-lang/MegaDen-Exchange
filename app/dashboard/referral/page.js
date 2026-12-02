@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
 import LoadingScreen from '@/components/RouteLoader'
+import FestiveBanner from '@/components/FestiveBanner'
 
 export default function Referral() {
   const [profile, setProfile] = useState(null)
@@ -146,6 +147,8 @@ export default function Referral() {
       </div>
 
       <div style={{ padding: '1.2rem 1.4rem', maxWidth: isDesktop ? 600 : 'none', margin: isDesktop ? '0 auto' : 0 }}>
+
+        <FestiveBanner style={{ marginBottom: '1.4rem' }} showButton={false} />
 
         {/* HERO BANNER */}
         <div className="premium-card" style={{ borderRadius: '24px', padding: '2.2rem 1.5rem', background: 'linear-gradient(145deg, #1a0a5e 0%, #6c4ef2 50%, #b3790a 100%)', marginBottom: '1.4rem', textAlign: 'center', animation: mounted ? 'fadeSlideIn 0.4s ease' : 'none', boxShadow: '0 16px 48px rgba(108,78,242,0.28)' }}>

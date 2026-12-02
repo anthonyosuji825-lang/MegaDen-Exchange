@@ -2,11 +2,13 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import MegaBotChat from './MegaBotChat'
+import { useFestive } from '@/lib/useFestive'
 
 export default function FloatingSupport() {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState('menu') // 'menu' | 'chat'
   const [theme, setTheme] = useState('dark')
+  const festive = useFestive()
 
   useEffect(() => {
     const read = () => {
@@ -71,6 +73,7 @@ export default function FloatingSupport() {
         }}
       >
         <SupportIcon size={23} color={isLight ? '#6c4ef2' : '#ffffff'} />
+        {festive.active && <SantaHat />}
       </button>
 
       {open && (
@@ -155,6 +158,29 @@ export default function FloatingSupport() {
         </div>
       )}
     </>
+  )
+}
+
+// Santa hat sitting on the top-left curve of the round support button.
+// The button is 56px wide, so the hat is anchored by the centre of its brim:
+// transformOrigin is that point, and the -36deg tilt follows the circle's
+// edge there. Nudge `left` / `top` by a pixel or two if you ever resize the button.
+function SantaHat() {
+  return (
+    <svg
+      width="44" height="38" viewBox="0 0 44 38" aria-hidden="true"
+      style={{
+        position: 'absolute', top: -15, left: -7,
+        transformOrigin: '22px 31px', transform: 'rotate(-36deg)',
+        pointerEvents: 'none', filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.35))',
+      }}
+    >
+      <path d="M6 30 C6 15 15 6 27 7 C34 8 38 13 38 21 C38 25 37 28 38 30 Z" fill="#e53935" />
+      <path d="M8 29 C9 17 16 10 26 9" fill="none" stroke="#ff8a80" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
+      <path d="M22 30 C26 24 30 18 36 14 C38 18 38 24 38 30 Z" fill="#c62828" opacity="0.5" />
+      <circle cx="37" cy="9" r="4.6" fill="#ffffff" stroke="#d8d8e4" strokeWidth="0.8" />
+      <rect x="2" y="26" width="40" height="8" rx="4" fill="#ffffff" stroke="#d8d8e4" strokeWidth="0.8" />
+    </svg>
   )
 }
 

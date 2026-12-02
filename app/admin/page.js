@@ -225,11 +225,21 @@ export default function AdminPanel() {
   const [subKeys, setSubKeys] = useState([])
 
   // Settings
-  const [settings, setSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '' })
-  const [editedSettings, setEditedSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '' })
+  const [settings, setSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '', festive_enabled: 'false', festive_promo_id: 'xmas-2026', festive_started_at: '', festive_end_at: '', festive_bonus_amount: '2000', festive_required_referrals: '2', festive_min_order_ngn: '0', festive_max_bonuses: '100' })
+  const [editedSettings, setEditedSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '', festive_enabled: 'false', festive_promo_id: 'xmas-2026', festive_started_at: '', festive_end_at: '', festive_bonus_amount: '2000', festive_required_referrals: '2', festive_min_order_ngn: '0', festive_max_bonuses: '100' })
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSaved, setSettingsSaved] = useState(false)
   const [settingsError, setSettingsError] = useState('')
+  const [festiveStats, setFestiveStats] = useState(null)
+  useEffect(() => {
+    if (activeTab !== 'settings') return
+    let cancelled = false
+    fetch('/api/admin/festive-stats')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!cancelled && d) setFestiveStats(d) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [activeTab, settingsSaved])
   const [boostPrices, setBoostPrices] = useState({})
   const [editedPrices, setEditedPrices] = useState({})
   const [savingPrices, setSavingPrices] = useState(false)
@@ -2731,6 +2741,97 @@ export default function AdminPanel() {
               </div>
             )}
 
+            {/* Festive season mode */}
+            <div style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:'16px', padding:'1.2rem', marginBottom:'1rem' }}>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'0.3rem' }}>
+                <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.85rem', color:'var(--text)' }}>🎄 Festive Season Mode</div>
+                <button
+                  onClick={() => setEditedSettings(s => {
+                    const turningOn = s.festive_enabled !== 'true'
+                    return { ...s, festive_enabled: turningOn ? 'true' : 'false', ...(turningOn && !s.festive_started_at ? { festive_started_at: new Date().toISOString() } : {}) }
+                  })}
+                  style={{
+                    width: 44, height: 24, borderRadius: 999, border: 'none', cursor: 'pointer', position: 'relative',
+                    background: editedSettings.festive_enabled === 'true' ? 'var(--purple)' : 'var(--navy)',
+                    transition: 'background 0.2s', flexShrink: 0,
+                  }}
+                >
+                  <span style={{
+                    position: 'absolute', top: 3, left: editedSettings.festive_enabled === 'true' ? 23 : 3,
+                    width: 18, height: 18, borderRadius: '50%', background: '#fff', transition: 'left 0.2s',
+                  }} />
+                </button>
+              </div>
+              {(() => {
+                const st = festiveStatus(settings)
+                return <div style={{ fontSize:'0.72rem', fontWeight:700, color: st.color, marginBottom:'0.5rem' }}>Status: {st.label}</div>
+              })()}
+              <div style={{ fontSize:'0.72rem', color:'var(--muted)', marginBottom:'1rem', lineHeight:1.55 }}>
+                When on, users see a festive banner and light snowfall, and the MegaDen logo wears a Santa hat on the dashboard. The festive referral bonus is paid automatically: every time the set number of people a user refers each make a real purchase (airtime, data and bills don't count), the user gets the bonus instantly and can earn it again for the next group. The normal ₦500 referral reward keeps working as usual. Press Save above for changes to take effect.
+              </div>
+
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:'0.8rem', marginBottom:'0.9rem' }}>
+                {[
+                  ['festive_bonus_amount', 'Bonus amount (₦)'],
+                  ['festive_required_referrals', 'Friends needed'],
+                  ['festive_min_order_ngn', 'Min. purchase (₦)'],
+                  ['festive_max_bonuses', 'Max bonuses (0 = no limit)'],
+                ].map(([key, label]) => (
+                  <div key={key}>
+                    <label style={{ fontSize:'0.7rem', color:'var(--muted)', display:'block', marginBottom:'0.3rem' }}>{label}</label>
+                    <input type="number" min="0" step="1" value={editedSettings[key] ?? ''}
+                      onChange={e => setEditedSettings(s => ({ ...s, [key]: e.target.value }))}
+                      style={{ width:'100%', boxSizing:'border-box', padding:'0.6rem 0.8rem', background:'var(--navy)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--text)', fontSize:'0.95rem', fontWeight:700, fontFamily:'Outfit, sans-serif', outline:'none' }} />
+                  </div>
+                ))}
+              </div>
+              {Number(editedSettings.festive_max_bonuses) > 0 && (
+                <div style={{ fontSize:'0.68rem', color:'var(--muted)', marginBottom:'0.9rem' }}>
+                  Most you can pay out in bonuses: ₦{(Number(editedSettings.festive_max_bonuses) * Number(editedSettings.festive_bonus_amount || 0)).toLocaleString()}. Your admin wallet must hold enough to cover it.
+                </div>
+              )}
+
+              <label style={{ fontSize:'0.7rem', color:'var(--muted)', display:'block', marginBottom:'0.3rem' }}>Ends on (your local time). Leave blank to end only when you switch it off.</label>
+              <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', marginBottom:'0.9rem', flexWrap:'wrap' }}>
+                <input type="datetime-local" value={festiveToLocalInput(editedSettings.festive_end_at)}
+                  onChange={e => setEditedSettings(s => ({ ...s, festive_end_at: festiveFromLocalInput(e.target.value) }))}
+                  style={{ flex:1, minWidth:190, padding:'0.6rem 0.8rem', background:'var(--navy)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--text)', fontSize:'0.85rem', fontFamily:'Inter, sans-serif', outline:'none', colorScheme:'dark' }} />
+                {editedSettings.festive_end_at && (
+                  <button onClick={() => setEditedSettings(s => ({ ...s, festive_end_at: '' }))}
+                    style={{ padding:'0.55rem 0.8rem', background:'var(--card2)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--muted)', fontSize:'0.72rem', cursor:'pointer' }}>
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.6rem', flexWrap:'wrap', fontSize:'0.68rem', color:'var(--muted)' }}>
+                <span>
+                  Promo <strong style={{ color:'var(--text)' }}>{editedSettings.festive_promo_id}</strong>
+                  {' · '}started {editedSettings.festive_started_at ? new Date(editedSettings.festive_started_at).toLocaleString() : 'not yet'}
+                </span>
+                <button
+                  onClick={() => {
+                    if (!window.confirm('Start a brand-new promo? Everyone\'s referral progress starts again from zero. Press Save afterwards.')) return
+                    const id = `festive-${new Date().toISOString().slice(0, 10)}-${Math.random().toString(36).slice(2, 5)}`
+                    setEditedSettings(s => ({ ...s, festive_promo_id: id, festive_started_at: new Date().toISOString() }))
+                  }}
+                  style={{ padding:'0.4rem 0.75rem', background:'var(--card2)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--text)', fontSize:'0.7rem', cursor:'pointer' }}>
+                  Restart promo
+                </button>
+              </div>
+
+              {festiveStats && (
+                <div style={{ marginTop:'0.9rem', paddingTop:'0.8rem', borderTop:'1px solid var(--border)', fontSize:'0.72rem', color:'var(--muted)' }}>
+                  <div style={{ color:'var(--text)', fontWeight:700, marginBottom:'0.3rem' }}>
+                    Bonuses paid: {festiveStats.count} · ₦{festiveStats.total.toLocaleString()}
+                  </div>
+                  {festiveStats.recent.map((r, i) => (
+                    <div key={i}>₦{r.amount.toLocaleString()} to {r.who} · {new Date(r.created_at).toLocaleString()}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Bills page broadcast */}
             <div style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:'16px', padding:'1.2rem', marginBottom:'1rem' }}>
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'0.3rem' }}>
@@ -2982,3 +3083,26 @@ function LogsIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" 
 function MailIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22 6 12 13 2 6"/></svg> }
 function SettingsIcon(){ return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> }
 function BellIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> }
+
+// ── Festive season mode helpers ──
+function festiveToLocalInput(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d)) return ''
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function festiveFromLocalInput(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  return isNaN(d) ? '' : d.toISOString()
+}
+// Status of the promo as currently SAVED (not as edited).
+function festiveStatus(s) {
+  const start = Date.parse(s.festive_started_at || '')
+  const end = Date.parse(s.festive_end_at || '')
+  if (s.festive_enabled !== 'true') return { label: 'Off', color: 'var(--muted)' }
+  if (!Number.isFinite(start)) return { label: 'On, but no start time yet — press Save', color: '#f59e0b' }
+  if (Number.isFinite(end) && Date.now() > end) return { label: 'Ended — switch it off or set a new end date', color: '#f59e0b' }
+  return { label: Number.isFinite(end) ? `Live — ends ${new Date(end).toLocaleString()}` : 'Live — no end date', color: '#10b981' }
+}

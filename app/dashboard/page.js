@@ -12,9 +12,14 @@ import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
 import SpendTierCard from '@/components/SpendTierCard'
 import { NON_SPEND_STATUSES } from '@/lib/spend-tiers'
+import LogoMark from '@/components/LogoMark'
+import FestiveBanner from '@/components/FestiveBanner'
+import FestiveSnow from '@/components/FestiveSnow'
+import { useFestive } from '@/lib/useFestive'
 
 export default function Dashboard() {
   const router = useRouter()
+  const festive = useFestive()
   const [sliderIndex, setSliderIndex] = useState(0)
   const [profile, setProfile] = useState(null)
   const [orders, setOrders] = useState([])
@@ -261,6 +266,7 @@ export default function Dashboard() {
   return (
     <main style={{ background: 'var(--navy)', minHeight: '100vh', paddingBottom: '5rem' }}>
       <TurboBoostAnnouncement />
+      <FestiveSnow />
       <style>{`
         @keyframes slideProgress { from{width:0%} to{width:100%} }
         @keyframes notifSlideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
@@ -278,7 +284,7 @@ export default function Dashboard() {
       {/* TOP BAR */}
       <div style={{ padding: '1.1rem 1.25rem 0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 100, background: 'var(--header-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <LogoMark size={30} />
+          <LogoMark size={30} festive={festive.active} />
           <div style={{ position: 'relative', overflow: 'hidden', minWidth: 120 }}>
             {showGreeting && (
               <div style={{
@@ -289,7 +295,7 @@ export default function Dashboard() {
                 pointerEvents: 'none',
               }}>
                 <div style={{ fontSize: '0.68rem', color: 'var(--header-muted)' }}>{greeting},</div>
-                <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.9rem', color: 'var(--header-text)', whiteSpace: 'nowrap' }}>{firstName} 👋</div>
+                <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.9rem', color: 'var(--header-text)', whiteSpace: 'nowrap' }}>{firstName} {festive.active ? '🎅' : '👋'}</div>
               </div>
             )}
             <div style={{ opacity: showGreeting ? 0 : 1, transition: 'opacity 0.4s ease' }}>
@@ -402,6 +408,8 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
+
+        <FestiveBanner />
 
         {/* STATS ROW */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem' }}>
@@ -558,11 +566,13 @@ function DesktopDashboard({
   sliderIndex, goToSlide, slides, row1Actions, row2Actions, services,
   handleLogout,
 }) {
+  const festive = useFestive()
   const quickServices = [...row1Actions, ...row2Actions]
 
   return (
     <main style={{ background: 'var(--navy)', minHeight: '100vh', display: 'flex' }}>
       <TurboBoostAnnouncement />
+      <FestiveSnow />
       <style>{`
         @keyframes slideProgress { from{width:0%} to{width:100%} }
         @keyframes notifSlideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
@@ -581,7 +591,7 @@ function DesktopDashboard({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.4rem' }}>
           <div>
             <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{greeting},</div>
-            <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '1.15rem', color: 'var(--text)' }}>{firstName} 👋</div>
+            <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '1.15rem', color: 'var(--text)' }}>{firstName} {festive.active ? '🎅' : '👋'}</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <button onClick={toggleTheme} style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--card2)', border: '1px solid var(--border)', cursor: 'pointer', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -620,6 +630,8 @@ function DesktopDashboard({
             </div>
           </div>
         </div>
+
+        <FestiveBanner style={{ marginBottom: '1.4rem' }} />
 
         {/* WALLET + STATS ROW */}
         <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '1rem', marginBottom: '1.2rem' }}>
@@ -772,16 +784,3 @@ function EyeOffIcon({ size = 16, color = 'currentColor' }) { return <svg width={
 function ChevronRight({ size = 16, color = 'currentColor' }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg> }
 function SunIcon({ size = 16, color = 'currentColor' }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg> }
 function MoonIcon({ size = 16, color = 'currentColor' }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> }
-function LogoMark({ size = 32 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: size * 0.25, flexShrink: 0 }}>
-      <rect width="80" height="80" rx="20" fill="#0f0c24"/>
-      <line x1="18" y1="58" x2="18" y2="22" stroke="#fff" strokeWidth="5" strokeLinecap="round"/>
-      <line x1="18" y1="22" x2="40" y2="44" stroke="#fff" strokeWidth="5" strokeLinecap="round"/>
-      <line x1="40" y1="44" x2="62" y2="22" stroke="#fff" strokeWidth="5" strokeLinecap="round"/>
-      <line x1="62" y1="22" x2="62" y2="58" stroke="#fff" strokeWidth="5" strokeLinecap="round"/>
-      <path d="M0 66 L80 66 L80 80 Q80 80 60 80 L20 80 Q0 80 0 80 Z" fill="#f0b429"/>
-      <path d="M0 0 L5 0 L5 55 Q0 66 0 66 Z" fill="#6c4ef2"/>
-    </svg>
-  )
-}

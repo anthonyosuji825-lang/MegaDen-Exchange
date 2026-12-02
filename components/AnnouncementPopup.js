@@ -2,6 +2,11 @@
 // Save as: components/AnnouncementPopup.js
 // Shows the announcements you switch on from the admin "Popups" tab.
 // Add <AnnouncementPopup /> once inside your dashboard layout.
+//
+// Two looks, chosen per announcement with its `style` field:
+//   'card'  - the original card (optional banner, title, message, buttons)
+//   'image' - image only: a transparent PNG floating over the dimmed page,
+//             with an optional button under it and a round close button
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -50,13 +55,16 @@ const CSS = `
   @keyframes annPop { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
   @keyframes annRing { 0% { transform: scale(0.9); opacity: 0.6; } 100% { transform: scale(1.5); opacity: 0; } }
   @keyframes annShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+  @keyframes annFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
   .ann-btn { transition: transform 0.15s, box-shadow 0.18s, background 0.15s, border-color 0.15s; cursor: pointer; font-family: Outfit, sans-serif; }
   .ann-btn:hover { transform: translateY(-1px); }
   .ann-primary:hover { box-shadow: 0 10px 28px rgba(108,78,242,0.45); }
   .ann-ghost:hover { background: var(--card2) !important; }
   .ann-x:hover { transform: scale(1.06); }
-  .ann-btn:focus-visible, .ann-x:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  .ann-xcircle:hover { background: rgba(255,255,255,0.18) !important; transform: scale(1.06); }
+  .ann-btn:focus-visible, .ann-x:focus-visible, .ann-imgbtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
   .ann-skel { background: linear-gradient(90deg, var(--card2) 25%, var(--border) 50%, var(--card2) 75%); background-size: 200% 100%; animation: annShimmer 1.3s linear infinite; }
+  .ann-float { animation: annFloat 3.6s ease-in-out infinite; }
   /* Phones: slightly smaller card and text. Desktop and tablets are unchanged. */
   @media (max-width: 480px) {
     .ann-card { max-width: 316px !important; border-radius: 22px !important; }
@@ -65,12 +73,14 @@ const CSS = `
     .ann-msg { font-size: 0.8rem !important; line-height: 1.5 !important; margin-bottom: 0.55rem !important; }
     .ann-primary { padding: 0.72rem !important; font-size: 0.86rem !important; border-radius: 12px !important; }
     .ann-ghost { padding: 0.62rem !important; font-size: 0.8rem !important; border-radius: 12px !important; }
+    .ann-imgwrap { max-width: 300px !important; }
+    .ann-imgwrap .ann-primary { padding: 0.85rem !important; font-size: 0.95rem !important; border-radius: 999px !important; }
   }
-  @media (prefers-reduced-motion: reduce) { .ann-card, .ann-overlay, .ann-ring, .ann-skel { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .ann-card, .ann-overlay, .ann-ring, .ann-skel, .ann-float, .ann-imgwrap { animation: none !important; } }
 `
 
-// The card itself. Also used for the live preview in the admin Popups tab.
-export function AnnouncementCard({ a, onPrimary, onDismiss, onHide, preview = false }) {
+// ORIGINAL CARD LOOK ---------------------------------------------------------
+function CardAnnouncement({ a, onPrimary, onDismiss, onHide, preview = false }) {
   const hasPrimary = !!(a.primary_label && a.primary_url)
   const primaryRef = useRef(null)
   const [loadedUrl, setLoadedUrl] = useState(null)
@@ -159,6 +169,75 @@ export function AnnouncementCard({ a, onPrimary, onDismiss, onHide, preview = fa
   )
 }
 
+// IMAGE-ONLY LOOK ------------------------------------------------------------
+// A transparent PNG floats over the dimmed page; there is no card behind it.
+// The picture itself is the button (when a link is set), with a pill button
+// under it and a round close button below that.
+function ImageAnnouncement({ a, onPrimary, onDismiss, onHide, preview = false }) {
+  const hasPrimary = !!(a.primary_label && a.primary_url)
+  const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const imgRef = useRef(null)
+  const focusRef = useRef(null)
+
+  useEffect(() => { setLoaded(false); setFailed(false) }, [a.image_url])
+  // A preloaded/cached picture can finish before React attaches onLoad, so also check once on mount.
+  useEffect(() => {
+    const el = imgRef.current
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true)
+  }, [a.image_url])
+  useEffect(() => { if (!preview) focusRef.current?.focus() }, [preview, a.id])
+
+  // No picture yet (admin preview) or it failed to load: fall back to the card so people still see the message.
+  if (failed) return <CardAnnouncement a={{ ...a, image_url: '' }} onPrimary={onPrimary} onDismiss={onDismiss} onHide={onHide} preview={preview} />
+  if (!a.image_url) {
+    return (
+      <div style={{ width: '100%', maxWidth: 300, padding: '2.2rem 1rem', border: '1.5px dashed var(--border)', borderRadius: 18, textAlign: 'center', color: 'var(--muted)', fontSize: '0.8rem', lineHeight: 1.5 }}>
+        <style>{CSS}</style>
+        Upload a transparent PNG and it appears here, floating on the page.
+      </div>
+    )
+  }
+
+  return (
+    <div className="ann-imgwrap" role={preview ? undefined : 'dialog'} aria-modal={preview ? undefined : 'true'} aria-label={a.title}
+      style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center', animation: preview ? 'none' : 'annPop 0.35s cubic-bezier(0.2,0.8,0.2,1) both' }}>
+      <style>{CSS}</style>
+
+      <button type="button" className="ann-imgbtn" onClick={hasPrimary ? onPrimary : undefined}
+        aria-label={hasPrimary ? a.primary_label : a.title} tabIndex={hasPrimary ? 0 : -1}
+        style={{ position: 'relative', width: '100%', minHeight: loaded ? undefined : 160, background: 'none', border: 'none', padding: 0, cursor: hasPrimary ? 'pointer' : 'default', borderRadius: 18 }}>
+        {!loaded && <div className="ann-skel" aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 20 }} />}
+        <img ref={imgRef} className="ann-float" src={a.image_url} alt="" decoding="async" fetchPriority="high" draggable={false}
+          onLoad={() => setLoaded(true)} onError={() => setFailed(true)}
+          style={{ display: 'block', width: '100%', height: 'auto', maxHeight: preview ? 300 : '56vh', objectFit: 'contain', opacity: loaded ? 1 : 0, transition: 'opacity 0.3s ease', filter: 'drop-shadow(0 16px 32px rgba(0,0,0,0.45))' }} />
+      </button>
+
+      {hasPrimary && (
+        <button ref={focusRef} className="ann-btn ann-primary" type="button" onClick={onPrimary}
+          style={{ width: '100%', marginTop: '1.1rem', padding: '0.95rem', background: 'linear-gradient(135deg, var(--purple), var(--purple2))', color: '#fff', border: 'none', borderRadius: 999, fontSize: '1rem', fontWeight: 800, boxShadow: '0 10px 28px rgba(108,78,242,0.4)' }}>
+          {a.primary_label}
+        </button>
+      )}
+
+      <button ref={hasPrimary ? undefined : focusRef} className="ann-btn ann-xcircle" type="button" onClick={onDismiss} aria-label="Close"
+        style={{ marginTop: '1rem', width: 44, height: 44, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.85)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '1.5rem', lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>×</button>
+
+      {a.allow_hide && (
+        <button className="ann-btn" type="button" onClick={onHide}
+          style={{ marginTop: '0.55rem', background: 'none', border: 'none', color: 'rgba(255,255,255,0.78)', fontSize: '0.74rem', fontWeight: 600, padding: '0.35rem', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Don’t show this again
+        </button>
+      )}
+    </div>
+  )
+}
+
+// Picks the look. Also used for the live preview in the admin Popups tab.
+export function AnnouncementCard(props) {
+  return props.a?.style === 'image' ? <ImageAnnouncement {...props} /> : <CardAnnouncement {...props} />
+}
+
 export default function AnnouncementPopup() {
   const router = useRouter()
   const [queue, setQueue] = useState([])
@@ -213,9 +292,13 @@ export default function AnnouncementPopup() {
 
   if (!current) return null
 
+  const isImage = current.style === 'image'
+  // Admin can switch the blur off per popup (column blur_background, on by default).
+  const blur = current.blur_background !== false
+
   return (
     <div className="ann-overlay" onClick={dismiss}
-      style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(5,5,20,0.66)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.2rem', animation: 'annOverlay 0.25s ease both' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 2000, background: isImage ? 'rgba(5,5,20,0.78)' : 'rgba(5,5,20,0.66)', backdropFilter: blur ? 'blur(6px)' : 'none', WebkitBackdropFilter: blur ? 'blur(6px)' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.2rem', overflowY: 'auto', animation: 'annOverlay 0.25s ease both' }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
         <AnnouncementCard a={current} onPrimary={primary} onDismiss={dismiss} onHide={hide} />
       </div>

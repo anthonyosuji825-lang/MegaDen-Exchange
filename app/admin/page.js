@@ -592,11 +592,11 @@ export default function AdminPanel() {
     const pad = (n) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
-  const emptyAnn = { id: null, title: '', message: '', icon: 'bell', image_url: '', primary_label: '', primary_url: '', allow_hide: true, is_active: true, starts_at: '', ends_at: '' }
+  const emptyAnn = { id: null, style: 'card', blur_background: true, title: '', message: '', icon: 'bell', image_url: '', primary_label: '', primary_url: '', allow_hide: true, is_active: true, starts_at: '', ends_at: '' }
   const editAnn = (a) => {
     setAnnError('')
     setAnnImgInfo('')
-    setAnnForm({ id: a.id, title: a.title, message: a.message || '', icon: a.icon || 'bell', image_url: a.image_url || '', primary_label: a.primary_label || '', primary_url: a.primary_url || '', allow_hide: a.allow_hide !== false, is_active: !!a.is_active, starts_at: toLocalInput(a.starts_at), ends_at: toLocalInput(a.ends_at) })
+    setAnnForm({ id: a.id, style: a.style === 'image' ? 'image' : 'card', blur_background: a.blur_background !== false, title: a.title, message: a.message || '', icon: a.icon || 'bell', image_url: a.image_url || '', primary_label: a.primary_label || '', primary_url: a.primary_url || '', allow_hide: a.allow_hide !== false, is_active: !!a.is_active, starts_at: toLocalInput(a.starts_at), ends_at: toLocalInput(a.ends_at) })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const saveAnnouncement = async () => {
@@ -640,29 +640,43 @@ export default function AdminPanel() {
     setAnnBusyId(null)
     setAnnDeleteId(null)
   }
-  // Shrinks the picture in the browser (max 960px wide, WebP/JPEG, under ~250 KB) so the popup loads fast.
-  const compressImage = (file) => new Promise((resolve, reject) => {
+  // Shrinks the picture in the browser so the popup loads fast.
+  // Card banners: max 960px wide, WebP/JPEG on white, under ~250 KB.
+  // Image-only popups (keepAlpha): max 800px wide, keeps the transparent background
+  // (WebP with alpha, or PNG as a fallback), under ~300 KB.
+  const compressImage = (file, keepAlpha = false) => new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
     const img = new Image()
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that image.')) }
     img.onload = async () => {
       URL.revokeObjectURL(url)
-      const TARGET = 250 * 1024
-      let w = Math.min(img.naturalWidth, 960)
-      let q = 0.85
-      for (let attempt = 0; attempt < 7; attempt++) {
+      const TARGET = (keepAlpha ? 300 : 250) * 1024
+      let w = Math.min(img.naturalWidth, keepAlpha ? 800 : 960)
+      let q = keepAlpha ? 0.9 : 0.85
+      for (let attempt = 0; attempt < 8; attempt++) {
         const h = Math.max(1, Math.round(img.naturalHeight * (w / img.naturalWidth)))
         const c = document.createElement('canvas')
         c.width = w; c.height = h
         const ctx = c.getContext('2d')
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(0, 0, w, h)
+        if (keepAlpha) {
+          ctx.clearRect(0, 0, w, h)
+        } else {
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, w, h)
+        }
         ctx.drawImage(img, 0, 0, w, h)
-        let blob = await new Promise((r) => c.toBlob(r, 'image/webp', q))
-        if (!blob || blob.type !== 'image/webp') blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q))
+        const toBlob = (type, quality) => new Promise((r) => c.toBlob(r, type, quality))
+        let blob
+        if (keepAlpha) {
+          blob = await toBlob('image/webp', q)
+          if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/png')
+        } else {
+          blob = await toBlob('image/webp', q)
+          if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg', q)
+        }
         if (blob && blob.size <= TARGET) return resolve({ blob, w, h })
         q = Math.max(0.5, q - 0.1)
-        if (attempt >= 2) w = Math.round(w * 0.85)
+        if (attempt >= (keepAlpha ? 1 : 2)) w = Math.round(w * 0.85)
       }
       reject(new Error('Could not shrink that image enough. Try a simpler picture.'))
     }
@@ -676,7 +690,7 @@ export default function AdminPanel() {
     if (file.size > 5 * 1024 * 1024) { setAnnError('That image is over 5 MB. Please choose a smaller one.'); return }
     try {
       setAnnImgBusy('Compressing…')
-      const { blob, w, h } = await compressImage(file)
+      const { blob, w, h } = await compressImage(file, annForm?.style === 'image')
       setAnnImgBusy('Uploading…')
       const { data: { session } } = await createClient().auth.getSession()
       const fd = new FormData()
@@ -1784,13 +1798,37 @@ export default function AdminPanel() {
                 <div style={{ background:'var(--card)', border:'1px solid rgba(108,78,242,0.3)', borderRadius:'16px', padding:'1.2rem' }}>
                   <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.88rem', color:'var(--text)', marginBottom:'1rem' }}>{annForm.id ? 'Edit popup' : 'New popup'}</div>
 
-                  <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.35rem' }}>Image <span style={{ opacity:0.7 }}>(optional)</span></label>
+                  <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.4rem' }}>Style</label>
+                  <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.6rem', marginBottom:'1.1rem' }}>
+                    {[
+                      { id:'card',  name:'Card',       desc:'Title, message and optional banner' },
+                      { id:'image', name:'Image only', desc:'A transparent PNG floating on the page' },
+                    ].map(o => {
+                      const on = (annForm.style || 'card') === o.id
+                      return (
+                        <button key={o.id} type="button" aria-pressed={on} onClick={() => setAnnForm(f => ({ ...f, style: o.id }))}
+                          style={{ textAlign:'left', padding:'0.7rem 0.8rem', borderRadius:'12px', cursor:'pointer', background: on ? 'rgba(108,78,242,0.14)' : 'var(--navy)', border:`1.5px solid ${on ? 'var(--purple)' : 'var(--border)'}` }}>
+                          <div style={{ fontSize:'0.8rem', fontWeight:700, color: on ? 'var(--purple2)' : 'var(--text)' }}>{o.name}</div>
+                          <div style={{ fontSize:'0.64rem', color:'var(--muted)', marginTop:'0.15rem', lineHeight:1.4 }}>{o.desc}</div>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.35rem' }}>Image <span style={{ opacity:0.7 }}>{annForm.style === 'image' ? '(required · transparent PNG works best)' : '(optional)'}</span></label>
                   <input ref={annFileRef} type="file" accept="image/png,image/jpeg,image/webp" style={{ display:'none' }} onChange={e => uploadAnnImage(e.target.files?.[0])} />
                   {annForm.image_url ? (
                     <div style={{ marginBottom:'0.9rem' }}>
+                      {annForm.style === 'image' ? (
+                        <div style={{ position:'relative', width:'100%', padding:'0.8rem', borderRadius:'12px', overflow:'hidden', border:'1px solid var(--border)', display:'flex', justifyContent:'center',
+                          backgroundColor:'#2a2d4a', backgroundImage:'linear-gradient(45deg, #34385a 25%, transparent 25%), linear-gradient(-45deg, #34385a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #34385a 75%), linear-gradient(-45deg, transparent 75%, #34385a 75%)', backgroundSize:'16px 16px', backgroundPosition:'0 0, 0 8px, 8px -8px, -8px 0' }}>
+                          <img src={annForm.image_url} alt="Popup image" style={{ maxWidth:'100%', maxHeight:240, objectFit:'contain', display:'block', opacity: annImgBusy ? 0.4 : 1 }} />
+                        </div>
+                      ) : (
                       <div style={{ position:'relative', width:'100%', aspectRatio:'16 / 9', borderRadius:'12px', overflow:'hidden', border:'1px solid var(--border)', background:'var(--navy)' }}>
                         <img src={annForm.image_url} alt="Popup banner" style={{ width:'100%', height:'100%', objectFit:'cover', display:'block', opacity: annImgBusy ? 0.4 : 1 }} />
                       </div>
+                      )}
                       <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', marginTop:'0.5rem', flexWrap:'wrap' }}>
                         <button type="button" className="action-btn" disabled={!!annImgBusy} onClick={() => annFileRef.current?.click()} style={{ padding:'0.35rem 0.8rem', background:'var(--card2)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--text)', fontSize:'0.72rem', fontWeight:600 }}>{annImgBusy || 'Replace'}</button>
                         <button type="button" className="action-btn" disabled={!!annImgBusy} onClick={() => { setAnnForm(f => ({ ...f, image_url: '' })); setAnnImgInfo('') }} style={{ padding:'0.35rem 0.8rem', background:'transparent', border:'1px solid rgba(244,63,94,0.3)', borderRadius:'8px', color:'#f43f5e', fontSize:'0.72rem', fontWeight:600 }}>Remove</button>
@@ -1800,14 +1838,18 @@ export default function AdminPanel() {
                   ) : (
                     <button type="button" disabled={!!annImgBusy} onClick={() => annFileRef.current?.click()}
                       style={{ width:'100%', marginBottom:'0.9rem', padding:'1.1rem 0.8rem', background:'var(--navy)', border:'1.5px dashed var(--border)', borderRadius:'12px', color:'var(--muted)', cursor: annImgBusy ? 'wait' : 'pointer', textAlign:'center' }}>
-                      <div style={{ fontSize:'0.8rem', fontWeight:600, color:'var(--text)', marginBottom:'0.2rem' }}>{annImgBusy || '+ Add a banner image'}</div>
-                      <div style={{ fontSize:'0.66rem', lineHeight:1.5 }}>PNG, JPG or WebP · up to 5 MB · shrunk automatically to under 250 KB so it loads fast. Best at 1280×720 (16:9).</div>
+                      <div style={{ fontSize:'0.8rem', fontWeight:600, color:'var(--text)', marginBottom:'0.2rem' }}>{annImgBusy || (annForm.style === 'image' ? '+ Add a transparent PNG' : '+ Add a banner image')}</div>
+                      <div style={{ fontSize:'0.66rem', lineHeight:1.5 }}>{annForm.style === 'image'
+                        ? 'PNG with a transparent background · up to 5 MB · shrunk automatically to under 300 KB, keeping the transparency. Square or portrait works best. A JPG keeps its background colour.'
+                        : 'PNG, JPG or WebP · up to 5 MB · shrunk automatically to under 250 KB so it loads fast. Best at 1280×720 (16:9).'}</div>
                     </button>
                   )}
 
-                  <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.35rem' }}>Title <span style={{ opacity:0.7 }}>({annForm.title.length}/80)</span></label>
-                  <input value={annForm.title} maxLength={80} onChange={e => setAnnForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g. Travel eSIM is live!" style={{ ...inputStyle, marginBottom:'0.9rem' }} />
+                  <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.35rem' }}>{annForm.style === 'image' ? 'Name (only you see this)' : 'Title'} <span style={{ opacity:0.7 }}>({annForm.title.length}/80)</span></label>
+                  <input value={annForm.title} maxLength={80} onChange={e => setAnnForm(f => ({ ...f, title: e.target.value }))} placeholder={annForm.style === 'image' ? 'e.g. December sale banner' : 'e.g. Travel eSIM is live!'} style={{ ...inputStyle, marginBottom:'0.9rem' }} />
 
+                  {annForm.style !== 'image' && (
+                  <>
                   <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.35rem' }}>Message <span style={{ opacity:0.7 }}>({annForm.message.length}/500)</span></label>
                   <textarea value={annForm.message} maxLength={500} rows={4} onChange={e => setAnnForm(f => ({ ...f, message: e.target.value }))} placeholder="Tell people what's new…"
                     style={{ ...inputStyle, resize:'vertical', lineHeight:1.6, marginBottom:'0.9rem' }} />
@@ -1819,6 +1861,9 @@ export default function AdminPanel() {
                         style={{ padding:'0.5rem 0.85rem', borderRadius:'10px', cursor:'pointer', fontSize:'0.72rem', fontWeight:600, textTransform:'capitalize', background: annForm.icon === ic ? 'rgba(108,78,242,0.14)' : 'var(--navy)', border:`1px solid ${annForm.icon === ic ? 'var(--purple)' : 'var(--border)'}`, color: annForm.icon === ic ? 'var(--purple2)' : 'var(--muted)' }}>{ic}</button>
                     ))}
                   </div>
+
+                  </>
+                  )}
 
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.7rem', marginBottom:'0.35rem' }}>
                     <div>
@@ -1847,6 +1892,11 @@ export default function AdminPanel() {
                   </div>
                   <div style={{ fontSize:'0.66rem', color:'var(--muted)', marginBottom:'0.9rem' }}>Times use your current timezone. Leave empty to show straight away with no end date.</div>
 
+                  <label style={{ display:'flex', alignItems:'center', gap:'0.55rem', fontSize:'0.78rem', color:'var(--text)', marginBottom:'0.2rem', cursor:'pointer' }}>
+                    <input type="checkbox" checked={annForm.blur_background !== false} onChange={e => setAnnForm(f => ({ ...f, blur_background: e.target.checked }))} />
+                    Blur the page behind the popup
+                  </label>
+                  <div style={{ fontSize:'0.66rem', color:'var(--muted)', marginBottom:'0.6rem', marginLeft:'1.6rem' }}>Untick to keep the dashboard sharp. It is still dimmed so the popup stands out.</div>
                   <label style={{ display:'flex', alignItems:'center', gap:'0.55rem', fontSize:'0.78rem', color:'var(--text)', marginBottom:'0.6rem', cursor:'pointer' }}>
                     <input type="checkbox" checked={annForm.allow_hide} onChange={e => setAnnForm(f => ({ ...f, allow_hide: e.target.checked }))} />
                     Let users tick “Don’t show this again”
@@ -1859,10 +1909,15 @@ export default function AdminPanel() {
                   <div style={{ display:'flex', gap:'0.6rem' }}>
                     <button className="action-btn" onClick={() => { setAnnForm(null); setAnnError('') }} disabled={annSaving}
                       style={{ flex:1, padding:'0.75rem', background:'var(--card2)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--muted)', fontSize:'0.8rem', fontWeight:600 }}>Cancel</button>
-                    <button className="action-btn" onClick={saveAnnouncement} disabled={annSaving || !!annImgBusy || !annForm.title.trim()}
-                      style={{ flex:1.4, padding:'0.75rem', background: annForm.title.trim() ? 'var(--purple)' : 'var(--card2)', border:'none', borderRadius:'10px', color: annForm.title.trim() ? '#fff' : 'var(--muted)', fontSize:'0.82rem', fontWeight:700, fontFamily:'Outfit, sans-serif', cursor: annForm.title.trim() ? 'pointer' : 'not-allowed' }}>
-                      {annSaving ? 'Saving…' : annForm.id ? 'Save changes' : annForm.is_active ? 'Publish popup' : 'Save (off)'}
-                    </button>
+                    {(() => {
+                      const canSave = !!annForm.title.trim() && (annForm.style !== 'image' || !!annForm.image_url)
+                      return (
+                        <button className="action-btn" onClick={saveAnnouncement} disabled={annSaving || !!annImgBusy || !canSave}
+                          style={{ flex:1.4, padding:'0.75rem', background: canSave ? 'var(--purple)' : 'var(--card2)', border:'none', borderRadius:'10px', color: canSave ? '#fff' : 'var(--muted)', fontSize:'0.82rem', fontWeight:700, fontFamily:'Outfit, sans-serif', cursor: canSave ? 'pointer' : 'not-allowed' }}>
+                          {annSaving ? 'Saving…' : annForm.id ? 'Save changes' : annForm.is_active ? 'Publish popup' : 'Save (off)'}
+                        </button>
+                      )
+                    })()}
                   </div>
                 </div>
 
@@ -1893,10 +1948,13 @@ export default function AdminPanel() {
                     <div key={a.id} style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:'14px', padding:'0.9rem 1rem', opacity: busy ? 0.6 : 1 }}>
                       <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:'0.8rem' }}>
                         <div style={{ minWidth:0 }}>
-                          {a.image_url && <img src={a.image_url} alt="" loading="lazy" style={{ width:112, aspectRatio:'16 / 9', objectFit:'cover', borderRadius:'8px', marginBottom:'0.5rem', display:'block', border:'1px solid var(--border)' }} />}
+                          {a.image_url && (a.style === 'image'
+                            ? <img src={a.image_url} alt="" loading="lazy" style={{ width:112, height:63, objectFit:'contain', borderRadius:'8px', marginBottom:'0.5rem', display:'block', border:'1px solid var(--border)', backgroundColor:'#2a2d4a' }} />
+                            : <img src={a.image_url} alt="" loading="lazy" style={{ width:112, aspectRatio:'16 / 9', objectFit:'cover', borderRadius:'8px', marginBottom:'0.5rem', display:'block', border:'1px solid var(--border)' }} />)}
                           <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', flexWrap:'wrap' }}>
                             <span style={{ fontSize:'0.86rem', fontWeight:600, color:'var(--text)', wordBreak:'break-word' }}>{a.title}</span>
                             <span style={{ padding:'0.12rem 0.6rem', borderRadius:'50px', background:st.bg, color:st.c, fontSize:'0.64rem', fontWeight:700 }}>{st.t}</span>
+                            {a.style === 'image' && <span style={{ padding:'0.12rem 0.6rem', borderRadius:'50px', background:'rgba(108,78,242,0.14)', color:'var(--purple2)', fontSize:'0.64rem', fontWeight:700 }}>Image only</span>}
                           </div>
                           {a.message && <div style={{ fontSize:'0.74rem', color:'var(--muted)', marginTop:'0.25rem', overflow:'hidden', textOverflow:'ellipsis', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical' }}>{a.message}</div>}
                           <div style={{ fontSize:'0.66rem', color:'var(--muted)', marginTop:'0.35rem' }}>

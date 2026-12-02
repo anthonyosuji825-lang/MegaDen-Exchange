@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 export const dynamic = 'force-dynamic'
 
 const ICONS = ['bell', 'gift', 'rocket', 'alert', 'info']
+const STYLES = ['card', 'image']
 const IMAGE_PREFIX = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/announcements/`
 
 const db = () =>
@@ -24,9 +25,13 @@ async function requireAdmin(req, supabase) {
 
 // Validates and cleans the fields an admin can set.
 function clean(body) {
+  const style = STYLES.includes(body.style) ? body.style : 'card'
+  const isImage = style === 'image'
+
+  // For an image-only popup the title is just a name so you can find it in your list.
   const title = String(body.title ?? '').trim()
-  const message = String(body.message ?? '').trim()
-  if (!title || title.length > 80) return { error: 'Title is required (max 80 characters).' }
+  const message = isImage ? '' : String(body.message ?? '').trim()
+  if (!title || title.length > 80) return { error: isImage ? 'Give the popup a name (max 80 characters).' : 'Title is required (max 80 characters).' }
   if (message.length > 500) return { error: 'Message can be at most 500 characters.' }
   const icon = ICONS.includes(body.icon) ? body.icon : 'bell'
 
@@ -41,6 +46,7 @@ function clean(body) {
   // Only pictures uploaded through our own upload route are accepted.
   const image_url = String(body.image_url ?? '').trim()
   if (image_url && (!image_url.startsWith(IMAGE_PREFIX) || image_url.length > 300)) return { error: 'Invalid image. Please upload it again.' }
+  if (isImage && !image_url) return { error: 'An image-only popup needs an image. Upload a PNG first.' }
 
   const toDate = (v) => {
     if (!v) return null
@@ -54,11 +60,12 @@ function clean(body) {
 
   return {
     row: {
-      title, message, icon,
+      style, title, message, icon,
       primary_label: label || null,
       primary_url: url || null,
       image_url: image_url || null,
       allow_hide: body.allow_hide !== false,
+      blur_background: body.blur_background !== false,
       is_active: !!body.is_active,
       starts_at, ends_at,
     },

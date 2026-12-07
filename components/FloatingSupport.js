@@ -1,14 +1,76 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import MegaBotChat from './MegaBotChat'
 import { useFestive } from '@/lib/useFestive'
+
+// Timing for the little speech bubble that slides out of the support button (milliseconds)
+const TIP_FIRST_DELAY = 5000    // first time, after the page opens
+const TIP_GAP = 45000           // pause between bubbles
+const TIP_VISIBLE = 6000        // how long a bubble stays
+const TIP_MAX_PER_VISIT = 8     // stop after this many so it never becomes annoying
+const TIP_OFF_KEY = 'megaden_support_tips_off'
 
 export default function FloatingSupport() {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState('menu') // 'menu' | 'chat'
   const [theme, setTheme] = useState('dark')
   const festive = useFestive()
+  const router = useRouter()
+  const [videoCount, setVideoCount] = useState(0)
+  const [tip, setTip] = useState(null)
+  const tipIndex = useRef(0)
+  const tipCount = useRef(0)
+  const tipsRef = useRef([])
+
+  // Only mention video tutorials when there are some
+  useEffect(() => {
+    let alive = true
+    fetch('/api/tutorials')
+      .then(r => (r.ok ? r.json() : { videos: [] }))
+      .then(d => { if (alive) setVideoCount((d.videos || []).length) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  tipsRef.current = [
+    ...(videoCount > 0 ? [{ id: 'video', text: 'Watch video tutorials', go: 'help', icon: 'play' }] : []),
+    { id: 'bot', text: 'Need help? Ask MegaBot', go: 'chat', icon: 'bot' },
+    { id: 'help', text: 'Browse the Help Center', go: 'help', icon: 'help' },
+  ]
+
+  // Every so often the button "speaks": a small bubble slides out, then tucks away again.
+  useEffect(() => {
+    if (open) { setTip(null); return }
+    try { if (sessionStorage.getItem(TIP_OFF_KEY)) return } catch (e) {}
+    let t1, t2, t3
+    const run = (delay) => {
+      t1 = setTimeout(() => {
+        if (tipCount.current >= TIP_MAX_PER_VISIT) return
+        if (document.hidden) { run(15000); return }
+        const list = tipsRef.current
+        setTip(list[tipIndex.current % list.length])
+        tipIndex.current += 1
+        tipCount.current += 1
+        t2 = setTimeout(() => setTip(t => (t ? { ...t, leaving: true } : t)), TIP_VISIBLE)
+        t3 = setTimeout(() => { setTip(null); run(TIP_GAP) }, TIP_VISIBLE + 350)
+      }, delay)
+    }
+    run(tipCount.current === 0 ? TIP_FIRST_DELAY : TIP_GAP)
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3) }
+  }, [open])
+
+  const openTip = () => {
+    const go = tip?.go
+    setTip(null)
+    if (go === 'chat') { setView('chat'); setOpen(true) }
+    else router.push('/dashboard/help')
+  }
+  const muteTips = () => {
+    setTip(null)
+    try { sessionStorage.setItem(TIP_OFF_KEY, '1') } catch (e) {}
+  }
 
   useEffect(() => {
     const read = () => {
@@ -46,7 +108,68 @@ export default function FloatingSupport() {
         }
         .floating-support-btn:hover { transform: translateY(-3px) scale(1.05); }
         .floating-support-btn:active { transform: scale(0.95); }
+        @keyframes supportTipIn {
+          from { opacity: 0; transform: translateX(22px) scale(0.55); }
+          to   { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        @keyframes supportTipOut {
+          from { opacity: 1; transform: translateX(0) scale(1); }
+          to   { opacity: 0; transform: translateX(22px) scale(0.55); }
+        }
+        .support-tip { transform-origin: right center; animation: supportTipIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+        .support-tip.leaving { animation: supportTipOut 0.3s ease-in both; }
+        .support-tip-main:hover { opacity: 0.85; }
+        @media (prefers-reduced-motion: reduce) {
+          .support-tip, .support-tip.leaving { animation-duration: 0.01s; }
+        }
       `}</style>
+      {tip && !open && (
+        <div
+          className={`support-tip${tip.leaving ? ' leaving' : ''}`}
+          style={{
+            position: 'fixed',
+            bottom: 'calc(5.6rem + 8px)',
+            right: 'calc(1.1rem + 56px + 12px)',
+            maxWidth: 'calc(100vw - 6.8rem)',
+            zIndex: 499,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            background: 'var(--card)',
+            border: '1px solid rgba(108,78,242,0.4)',
+            borderRadius: 999,
+            boxShadow: '0 10px 28px rgba(92,60,224,0.28), 0 2px 8px rgba(0,0,0,0.18)',
+          }}
+        >
+          <button
+            type="button"
+            className="support-tip-main"
+            onClick={openTip}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0,
+              padding: '0.6rem 0.4rem 0.6rem 0.8rem', background: 'transparent', border: 'none',
+              color: 'var(--text)', fontSize: '0.78rem', fontWeight: 600, fontFamily: 'Inter, sans-serif',
+              cursor: 'pointer', whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ display: 'flex', color: '#8b5cf6', flexShrink: 0 }}>
+              {tip.icon === 'play' ? <TipPlayIcon /> : tip.icon === 'bot' ? <BotIcon size={16} color="currentColor" /> : <HelpIcon size={16} color="currentColor" />}
+            </span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tip.text}</span>
+          </button>
+          <button
+            type="button"
+            onClick={muteTips}
+            aria-label="Hide these hints"
+            style={{ width: 28, height: 28, marginRight: 6, borderRadius: '50%', background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          {/* little pointer towards the button */}
+          <span aria-hidden="true" style={{ position: 'absolute', right: -5, top: '50%', width: 10, height: 10, marginTop: -5, background: 'var(--card)', borderTop: '1px solid rgba(108,78,242,0.4)', borderRight: '1px solid rgba(108,78,242,0.4)', transform: 'rotate(45deg)' }} />
+        </div>
+      )}
+
       <button
         onClick={() => setOpen(true)}
         aria-label="Support"
@@ -182,6 +305,10 @@ function SantaHat() {
       <rect x="2" y="26" width="40" height="8" rx="4" fill="#ffffff" stroke="#d8d8e4" strokeWidth="0.8" />
     </svg>
   )
+}
+
+function TipPlayIcon() {
+  return <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
 }
 
 function SupportIcon({ size = 20, color = 'currentColor' }) {

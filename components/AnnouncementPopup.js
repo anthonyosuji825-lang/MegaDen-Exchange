@@ -50,6 +50,12 @@ export const ANN_ICONS = {
   info: svg(<><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></>),
 }
 
+// Popup width per size choice (admin: Popups → Popup size). 'medium' is the original look.
+const CARD_WIDTH = { small: 310, medium: 380, large: 480 }
+const IMAGE_WIDTH = { small: 260, medium: 340, large: 440 }
+const RATIOS = { '21:9': '21 / 9', '16:9': '16 / 9', '4:3': '4 / 3', '1:1': '1 / 1' }
+const pick = (map, key, fallback) => map[key] || map[fallback]
+
 const CSS = `
   @keyframes annOverlay { from { opacity: 0; } to { opacity: 1; } }
   @keyframes annPop { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -68,12 +74,16 @@ const CSS = `
   /* Phones: slightly smaller card and text. Desktop and tablets are unchanged. */
   @media (max-width: 480px) {
     .ann-card { max-width: 316px !important; border-radius: 22px !important; }
+    .ann-card[data-size="small"] { max-width: 272px !important; }
+    .ann-card[data-size="large"] { max-width: 352px !important; }
     .ann-body { padding-left: 1.1rem !important; padding-right: 1.1rem !important; padding-bottom: 1.05rem !important; }
     .ann-title { font-size: 1.1rem !important; margin-bottom: 0.4rem !important; }
     .ann-msg { font-size: 0.8rem !important; line-height: 1.5 !important; margin-bottom: 0.55rem !important; }
     .ann-primary { padding: 0.72rem !important; font-size: 0.86rem !important; border-radius: 12px !important; }
     .ann-ghost { padding: 0.62rem !important; font-size: 0.8rem !important; border-radius: 12px !important; }
     .ann-imgwrap { max-width: 300px !important; }
+    .ann-imgwrap[data-size="small"] { max-width: 240px !important; }
+    .ann-imgwrap[data-size="large"] { max-width: 340px !important; }
     .ann-imgwrap .ann-primary { padding: 0.85rem !important; font-size: 0.95rem !important; border-radius: 999px !important; }
   }
   @media (prefers-reduced-motion: reduce) { .ann-card, .ann-overlay, .ann-ring, .ann-skel, .ann-float, .ann-imgwrap { animation: none !important; } }
@@ -98,8 +108,8 @@ function CardAnnouncement({ a, onPrimary, onDismiss, onHide, preview = false }) 
   const posted = a.created_at ? new Date(a.created_at) : new Date()
 
   return (
-    <div className="ann-card" role={preview ? undefined : 'dialog'} aria-modal={preview ? undefined : 'true'} aria-label={a.title}
-      style={{ position: 'relative', width: '100%', maxWidth: 380, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 26, textAlign: 'center', boxShadow: preview ? '0 12px 40px rgba(0,0,0,0.25)' : '0 28px 80px rgba(0,0,0,0.5)', animation: preview ? 'none' : 'annPop 0.35s cubic-bezier(0.2,0.8,0.2,1) both', overflow: 'hidden', maxHeight: preview ? 'none' : '92vh', overflowY: preview ? 'hidden' : 'auto' }}>
+    <div className="ann-card" data-size={a.size || 'medium'} role={preview ? undefined : 'dialog'} aria-modal={preview ? undefined : 'true'} aria-label={a.title}
+      style={{ position: 'relative', width: '100%', maxWidth: pick(CARD_WIDTH, a.size, 'medium'), background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 26, textAlign: 'center', boxShadow: preview ? '0 12px 40px rgba(0,0,0,0.25)' : '0 28px 80px rgba(0,0,0,0.5)', animation: preview ? 'none' : 'annPop 0.35s cubic-bezier(0.2,0.8,0.2,1) both', overflow: 'hidden', maxHeight: preview ? 'none' : '92vh', overflowY: preview ? 'hidden' : 'auto' }}>
       <style>{CSS}</style>
 
       <button className="ann-x" onClick={onDismiss} aria-label="Close" type="button"
@@ -108,7 +118,7 @@ function CardAnnouncement({ a, onPrimary, onDismiss, onHide, preview = false }) 
 
       {/* BANNER IMAGE (16:9 box reserved up front so nothing jumps while it loads) */}
       {hasImage && (
-        <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', background: 'var(--card2)', overflow: 'hidden' }}>
+        <div style={{ position: 'relative', width: '100%', aspectRatio: pick(RATIOS, a.banner_ratio, '16:9'), background: 'var(--card2)', overflow: 'hidden' }}>
           {img === 'loading' && <div className="ann-skel" style={{ position: 'absolute', inset: 0 }} />}
           <img ref={imgRef} src={a.image_url} alt="" decoding="async" fetchPriority="high"
             onLoad={() => setLoadedUrl(a.image_url)} onError={() => setFailedUrl(a.image_url)}
@@ -200,8 +210,8 @@ function ImageAnnouncement({ a, onPrimary, onDismiss, onHide, preview = false })
   }
 
   return (
-    <div className="ann-imgwrap" role={preview ? undefined : 'dialog'} aria-modal={preview ? undefined : 'true'} aria-label={a.title}
-      style={{ width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center', animation: preview ? 'none' : 'annPop 0.35s cubic-bezier(0.2,0.8,0.2,1) both' }}>
+    <div className="ann-imgwrap" data-size={a.size || 'medium'} role={preview ? undefined : 'dialog'} aria-modal={preview ? undefined : 'true'} aria-label={a.title}
+      style={{ width: '100%', maxWidth: pick(IMAGE_WIDTH, a.size, 'medium'), display: 'flex', flexDirection: 'column', alignItems: 'center', animation: preview ? 'none' : 'annPop 0.35s cubic-bezier(0.2,0.8,0.2,1) both' }}>
       <style>{CSS}</style>
 
       <button type="button" className="ann-imgbtn" onClick={hasPrimary ? onPrimary : undefined}

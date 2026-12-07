@@ -592,11 +592,11 @@ export default function AdminPanel() {
     const pad = (n) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
-  const emptyAnn = { id: null, style: 'card', blur_background: true, title: '', message: '', icon: 'bell', image_url: '', primary_label: '', primary_url: '', allow_hide: true, is_active: true, starts_at: '', ends_at: '' }
+  const emptyAnn = { id: null, style: 'card', size: 'medium', banner_ratio: '16:9', blur_background: true, title: '', message: '', icon: 'bell', image_url: '', primary_label: '', primary_url: '', allow_hide: true, is_active: true, starts_at: '', ends_at: '' }
   const editAnn = (a) => {
     setAnnError('')
     setAnnImgInfo('')
-    setAnnForm({ id: a.id, style: a.style === 'image' ? 'image' : 'card', blur_background: a.blur_background !== false, title: a.title, message: a.message || '', icon: a.icon || 'bell', image_url: a.image_url || '', primary_label: a.primary_label || '', primary_url: a.primary_url || '', allow_hide: a.allow_hide !== false, is_active: !!a.is_active, starts_at: toLocalInput(a.starts_at), ends_at: toLocalInput(a.ends_at) })
+    setAnnForm({ id: a.id, style: a.style === 'image' ? 'image' : 'card', size: a.size || 'medium', banner_ratio: a.banner_ratio || '16:9', blur_background: a.blur_background !== false, title: a.title, message: a.message || '', icon: a.icon || 'bell', image_url: a.image_url || '', primary_label: a.primary_label || '', primary_url: a.primary_url || '', allow_hide: a.allow_hide !== false, is_active: !!a.is_active, starts_at: toLocalInput(a.starts_at), ends_at: toLocalInput(a.ends_at) })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const saveAnnouncement = async () => {
@@ -1825,7 +1825,7 @@ export default function AdminPanel() {
                           <img src={annForm.image_url} alt="Popup image" style={{ maxWidth:'100%', maxHeight:240, objectFit:'contain', display:'block', opacity: annImgBusy ? 0.4 : 1 }} />
                         </div>
                       ) : (
-                      <div style={{ position:'relative', width:'100%', aspectRatio:'16 / 9', borderRadius:'12px', overflow:'hidden', border:'1px solid var(--border)', background:'var(--navy)' }}>
+                      <div style={{ position:'relative', width:'100%', aspectRatio: (annForm.banner_ratio || '16:9').replace(':', ' / '), borderRadius:'12px', overflow:'hidden', border:'1px solid var(--border)', background:'var(--navy)' }}>
                         <img src={annForm.image_url} alt="Popup banner" style={{ width:'100%', height:'100%', objectFit:'cover', display:'block', opacity: annImgBusy ? 0.4 : 1 }} />
                       </div>
                       )}
@@ -1843,6 +1843,50 @@ export default function AdminPanel() {
                         ? 'PNG with a transparent background · up to 5 MB · shrunk automatically to under 300 KB, keeping the transparency. Square or portrait works best. A JPG keeps its background colour.'
                         : 'PNG, JPG or WebP · up to 5 MB · shrunk automatically to under 250 KB so it loads fast. Best at 1280×720 (16:9).'}</div>
                     </button>
+                  )}
+
+                  {/* SIZE */}
+                  <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.4rem' }}>Popup size</label>
+                  <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:'0.5rem', marginBottom: annForm.style === 'image' ? '0.5rem' : '0.9rem' }}>
+                    {[
+                      { id:'small',  name:'Small' },
+                      { id:'medium', name:'Medium' },
+                      { id:'large',  name:'Large' },
+                    ].map(o => {
+                      const on = (annForm.size || 'medium') === o.id
+                      return (
+                        <button key={o.id} type="button" aria-pressed={on} onClick={() => setAnnForm(f => ({ ...f, size: o.id }))}
+                          style={{ padding:'0.55rem 0.4rem', borderRadius:'10px', cursor:'pointer', fontSize:'0.78rem', fontWeight:700, background: on ? 'rgba(108,78,242,0.14)' : 'var(--navy)', border:`1.5px solid ${on ? 'var(--purple)' : 'var(--border)'}`, color: on ? 'var(--purple2)' : 'var(--text)' }}>
+                          {o.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {annForm.style === 'image' && (
+                    <div style={{ fontSize:'0.66rem', color:'var(--muted)', marginBottom:'0.9rem' }}>Makes the picture smaller or bigger on the page. Medium is the normal size.</div>
+                  )}
+
+                  {annForm.style !== 'image' && (
+                    <>
+                      <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.4rem' }}>Banner shape <span style={{ opacity:0.7 }}>(the picture at the top)</span></label>
+                      <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:'0.5rem', marginBottom:'0.9rem' }}>
+                        {[
+                          { id:'21:9', name:'Short' },
+                          { id:'16:9', name:'Normal' },
+                          { id:'4:3',  name:'Tall' },
+                          { id:'1:1',  name:'Square' },
+                        ].map(o => {
+                          const on = (annForm.banner_ratio || '16:9') === o.id
+                          return (
+                            <button key={o.id} type="button" aria-pressed={on} onClick={() => setAnnForm(f => ({ ...f, banner_ratio: o.id }))}
+                              style={{ padding:'0.5rem 0.2rem', borderRadius:'10px', cursor:'pointer', background: on ? 'rgba(108,78,242,0.14)' : 'var(--navy)', border:`1.5px solid ${on ? 'var(--purple)' : 'var(--border)'}`, color: on ? 'var(--purple2)' : 'var(--text)' }}>
+                              <div style={{ fontSize:'0.74rem', fontWeight:700 }}>{o.name}</div>
+                              <div style={{ fontSize:'0.58rem', color:'var(--muted)', marginTop:'0.1rem' }}>{o.id}</div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </>
                   )}
 
                   <label style={{ fontSize:'0.72rem', color:'var(--muted)', display:'block', marginBottom:'0.35rem' }}>{annForm.style === 'image' ? 'Name (only you see this)' : 'Title'} <span style={{ opacity:0.7 }}>({annForm.title.length}/80)</span></label>

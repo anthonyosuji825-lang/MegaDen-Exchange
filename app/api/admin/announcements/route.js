@@ -6,6 +6,8 @@ export const dynamic = 'force-dynamic'
 
 const ICONS = ['bell', 'gift', 'rocket', 'alert', 'info']
 const STYLES = ['card', 'image']
+const SIZES = ['small', 'medium', 'large']
+const RATIOS = ['21:9', '16:9', '4:3', '1:1']
 const IMAGE_PREFIX = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/announcements/`
 
 const db = () =>
@@ -27,6 +29,8 @@ async function requireAdmin(req, supabase) {
 function clean(body) {
   const style = STYLES.includes(body.style) ? body.style : 'card'
   const isImage = style === 'image'
+  const size = SIZES.includes(body.size) ? body.size : 'medium'
+  const banner_ratio = RATIOS.includes(body.banner_ratio) ? body.banner_ratio : '16:9'
 
   // For an image-only popup the title is just a name so you can find it in your list.
   const title = String(body.title ?? '').trim()
@@ -60,7 +64,7 @@ function clean(body) {
 
   return {
     row: {
-      style, title, message, icon,
+      style, size, banner_ratio, title, message, icon,
       primary_label: label || null,
       primary_url: url || null,
       image_url: image_url || null,

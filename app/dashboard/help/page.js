@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { categoryLabel } from '@/lib/tutorialConfig'
 
 const FAQ_CATEGORIES = [
   {
@@ -161,8 +162,31 @@ export default function HelpCenter() {
   const [openItem, setOpenItem] = useState(null)
   const [search, setSearch] = useState('')
   const [mounted, setMounted] = useState(false)
+  const [videos, setVideos] = useState([])
+  const [videoCat, setVideoCat] = useState('all')
+  const [playing, setPlaying] = useState(null)
 
   useEffect(() => { setMounted(true) }, [])
+
+  // Tutorial videos added from the admin panel
+  useEffect(() => {
+    let alive = true
+    fetch('/api/tutorials')
+      .then(r => (r.ok ? r.json() : { videos: [] }))
+      .then(d => { if (alive) setVideos(d.videos || []) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  // Close the player with the Escape key, and stop the page scrolling behind it
+  useEffect(() => {
+    if (!playing) return
+    const onKey = (e) => { if (e.key === 'Escape') setPlaying(null) }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [playing])
 
   const toggle = (key) => setOpenItem(prev => prev === key ? null : key)
 
@@ -174,6 +198,13 @@ export default function HelpCenter() {
       item.a.toLowerCase().includes(search.toLowerCase())
     )
   })).filter(cat => cat.items.length > 0)
+
+  const videoCats = [...new Set(videos.map(v => v.category))]
+  const q = search.trim().toLowerCase()
+  const filteredVideos = videos.filter(v =>
+    (videoCat === 'all' || v.category === videoCat) &&
+    (!q || v.title.toLowerCase().includes(q) || (v.description || '').toLowerCase().includes(q))
+  )
 
   return (
     <main style={{ background: 'var(--navy)', minHeight: '100vh', paddingBottom: '2.5rem' }}>
@@ -195,6 +226,12 @@ export default function HelpCenter() {
         .chevron.open { transform: rotate(180deg); }
         .contact-card { transition: transform 0.18s, box-shadow 0.18s; }
         .contact-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,78,242,0.2); }
+        .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.8rem; }
+        .video-card { transition: transform 0.18s, box-shadow 0.18s; cursor: pointer; text-align: left; padding: 0; font-family: inherit; }
+        .video-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,78,242,0.2); }
+        .video-card:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+        .video-chips { display: flex; gap: 0.45rem; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 0.2rem; margin-bottom: 0.8rem; }
+        .video-chips::-webkit-scrollbar { display: none; }
       `}</style>
 
       {/* HEADER */}
@@ -238,8 +275,57 @@ export default function HelpCenter() {
           </a>
         </div>
 
+        {/* VIDEO TUTORIALS */}
+        {filteredVideos.length > 0 || (videos.length > 0 && !q) ? (
+          <div style={{ marginBottom: '1.6rem', animation: mounted ? 'fadeSlideIn 0.4s ease 0.08s both' : 'none' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.8rem' }}>
+              <div style={{ width: 32, height: 32, borderRadius: 9, background: 'rgba(244,63,94,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f43f5e' }}>
+                <PlayIcon size={15} />
+              </div>
+              <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.92rem', color: 'var(--text)' }}>Video Tutorials</span>
+              <span style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>{filteredVideos.length} {filteredVideos.length === 1 ? 'video' : 'videos'}</span>
+            </div>
+
+            {videoCats.length > 1 && (
+              <div className="video-chips">
+                {['all', ...videoCats].map(c => {
+                  const on = videoCat === c
+                  return (
+                    <button key={c} type="button" onClick={() => setVideoCat(c)} aria-pressed={on}
+                      style={{ flexShrink: 0, padding: '0.4rem 0.85rem', borderRadius: 999, fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter, sans-serif', background: on ? 'var(--purple)' : 'var(--card)', border: `1px solid ${on ? 'var(--purple)' : 'var(--border)'}`, color: on ? '#fff' : 'var(--text)' }}>
+                      {c === 'all' ? 'All' : categoryLabel(c)}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="video-grid">
+              {filteredVideos.map(v => (
+                <button key={v.id} type="button" className="video-card" onClick={() => setPlaying(v)} aria-label={`Play ${v.title}`}
+                  style={{ display: 'block', width: '100%', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden', color: 'var(--text)' }}>
+                  <div style={{ position: 'relative', aspectRatio: '16 / 9', background: '#0b0d1e' }}>
+                    <video src={`${v.video_url}#t=0.6`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }} />
+                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(180deg, rgba(8,10,22,0.05), rgba(8,10,22,0.45))' }}>
+                      <span style={{ width: 46, height: 46, borderRadius: '50%', background: 'rgba(255,255,255,0.95)', color: '#5a3ce0', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 18px rgba(0,0,0,0.35)', paddingLeft: 3 }}>
+                        <PlayIcon size={18} />
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ padding: '0.8rem 0.95rem 0.95rem' }}>
+                    <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--purple2)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.3rem' }}>{categoryLabel(v.category)}</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, lineHeight: 1.35, color: 'var(--text)' }}>{v.title}</div>
+                    {v.description && <div style={{ fontSize: '0.74rem', color: 'var(--muted)', lineHeight: 1.5, marginTop: '0.3rem' }}>{v.description}</div>}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {/* FAQ SECTIONS */}
-        {filteredCategories.length === 0 ? (
+        {filteredCategories.length === 0 && filteredVideos.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--muted)' }}>
             <div style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>No results found</div>
             <div style={{ fontSize: '0.78rem' }}>Try a different search term, or contact support directly.</div>
@@ -286,10 +372,37 @@ export default function HelpCenter() {
           </a>
         </div>
       </div>
+
+      {/* VIDEO PLAYER */}
+      {playing && (
+        <div onClick={() => setPlaying(null)} role="dialog" aria-modal="true" aria-label={playing.title}
+          style={{ position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(8,10,22,0.82)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 760, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', boxShadow: '0 24px 64px rgba(0,0,0,0.5)', maxHeight: '94vh', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.8rem', padding: '0.8rem 1rem' }}>
+              <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.92rem', color: 'var(--text)', lineHeight: 1.3 }}>{playing.title}</div>
+              <button type="button" onClick={() => setPlaying(null)} aria-label="Close video"
+                style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, background: 'var(--card2)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CloseIcon />
+              </button>
+            </div>
+            <video key={playing.id} src={playing.video_url} controls autoPlay playsInline preload="auto"
+              style={{ width: '100%', maxHeight: '68vh', background: '#000', display: 'block' }} />
+            {playing.description && (
+              <div style={{ padding: '0.8rem 1rem 1rem', fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.55, overflowY: 'auto' }}>{playing.description}</div>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   )
 }
 
+function PlayIcon({ size = 16 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+}
+function CloseIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+}
 function BackIcon() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
 }

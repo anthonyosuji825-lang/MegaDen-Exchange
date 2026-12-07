@@ -288,6 +288,15 @@ export default function AdminPanel() {
   const [profitProvider, setProfitProvider] = useState('fleexa')
   const [showFundForm, setShowFundForm] = useState(false)
   const [profitLogFilter, setProfitLogFilter] = useState('all')
+  const [bpData, setBpData] = useState(null)
+  const [bpLoading, setBpLoading] = useState(false)
+  const [bpError, setBpError] = useState('')
+  const [bpTier, setBpTier] = useState('standard')
+  const [bpPlatform, setBpPlatform] = useState('All')
+  const [bpEdits, setBpEdits] = useState({})
+  const [bpMarkupEdit, setBpMarkupEdit] = useState({})
+  const [bpBusy, setBpBusy] = useState('')
+  const [bpToast, setBpToast] = useState('')
   const [fundForm, setFundForm] = useState({ amount:'', paidNgn:'', balanceAfter:'', note:'' })
   const [fundSaving, setFundSaving] = useState(false)
   const [fundMsg, setFundMsg] = useState('')
@@ -462,6 +471,49 @@ export default function AdminPanel() {
       console.error('Failed to fetch logs', e)
     }
     setLogsLoading(false)
+  }
+
+  const fetchBoostPricing = async () => {
+    setBpLoading(true)
+    setBpError('')
+    try {
+      const res = await fetch('/api/admin/boost-pricing', { cache: 'no-store' })
+      if (res.ok) setBpData(await res.json())
+      else setBpError('Could not load boost prices (' + res.status + ')')
+    } catch (e) {
+      setBpError('Could not load boost prices')
+    }
+    setBpLoading(false)
+  }
+
+  const bpPost = async (body, busyKey, okMsg) => {
+    setBpBusy(busyKey)
+    try {
+      let res = await fetch('/api/admin/boost-pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      let data = await res.json().catch(() => ({}))
+      if (res.status === 409 && data.error === 'below_cost') {
+        const go = window.confirm((data.message || 'This is below cost.') + '\n\nYou would lose money on every order at this price. Save it anyway?')
+        if (!go) { setBpBusy(''); return false }
+        res = await fetch('/api/admin/boost-pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, allowLoss: true }) })
+        data = await res.json().catch(() => ({}))
+      }
+      if (!res.ok) {
+        setBpToast(data.error || 'Could not save')
+        setTimeout(() => setBpToast(''), 3500)
+        setBpBusy('')
+        return false
+      }
+      await fetchBoostPricing()
+      setBpToast(okMsg || 'Saved')
+      setTimeout(() => setBpToast(''), 2500)
+      setBpBusy('')
+      return true
+    } catch (e) {
+      setBpToast('Could not save')
+      setTimeout(() => setBpToast(''), 3500)
+      setBpBusy('')
+      return false
+    }
   }
 
   const fetchProfit = async () => {
@@ -1038,6 +1090,7 @@ export default function AdminPanel() {
           if (id === 'logs' && logs.length === 0) fetchLogs()
           if (id === 'paystack' && !psData) fetchPaystack()
           if (id === 'profit' && !profitData) fetchProfit()
+          if (id === 'boost' && !bpData) fetchBoostPricing()
         }} onLogout={handleLogout} />
       )}
 
@@ -1456,55 +1509,164 @@ export default function AdminPanel() {
         )}
 
         {/* BOOST PRICES */}
-        {activeTab === 'boost' && (
+        {activeTab === 'boost' && (() => {
+          const d = bpData
+          const ngn = (n) => '₦' + Math.round(Number(n) || 0).toLocaleString()
+          const ngn2 = (n) => '₦' + (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })
+          const tierServices = d ? d.services.filter(x => x.tier === bpTier) : []
+          const platformList = ['All', ...Array.from(new Set(tierServices.map(x => x.platform)))]
+          const shown = tierServices.filter(x => bpPlatform === 'All' || x.platform === bpPlatform)
+          const tierMarkup = d ? d.settings.tierMarkup[bpTier] : null
+          const effMarkup = d ? (tierMarkup ?? d.settings.globalMarkup) : null
+          const customCount = tierServices.filter(x => x.overridePer1k != null).length
+          const mEdit = bpMarkupEdit[bpTier]
+          const tierLabel = bpTier === 'standard' ? 'Standard Boost' : 'Turbo Boost'
+          const marginColor = (m) => m == null ? 'var(--muted)' : m < 0 ? '#ff6b6b' : m < 25 ? '#f5b942' : '#34d399'
+          const fxAgeDays = d && d.settings.fxUpdatedAt ? Math.floor((Date.now() - new Date(d.settings.fxUpdatedAt).getTime()) / 86400000) : null
+          return (
           <div style={{ animation:'fadeSlideIn 0.4s ease' }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'1rem' }}>
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'1rem', gap:'0.6rem' }}>
               <div>
-                <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.92rem', color:'var(--text)' }}>Boosting Prices</div>
-                <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginTop:'0.1rem' }}>Edit prices — changes apply instantly for all users</div>
+                <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.92rem', color:'var(--text)' }}>Boost Prices</div>
+                <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginTop:'0.1rem' }}>Live prices. A change here applies to the boost page and to checkout straight away.</div>
               </div>
-              <button className="action-btn" onClick={saveBoostPrices} disabled={savingPrices}
-                style={{ padding:'0.5rem 1rem', background: pricesSaved ? 'rgba(29,158,117,0.2)' : 'var(--purple)', border:`1px solid ${pricesSaved ? 'rgba(29,158,117,0.4)' : 'transparent'}`, borderRadius:'10px', color: pricesSaved ? '#34d399' : '#fff', fontSize:'0.78rem', fontWeight:700, fontFamily:'Outfit, sans-serif', minWidth:80 }}>
-                {savingPrices ? 'Saving...' : pricesSaved ? '✓ Saved' : 'Save All'}
+              <button className="action-btn" onClick={fetchBoostPricing} disabled={bpLoading}
+                style={{ padding:'0.45rem 0.9rem', background:'var(--card)', border:'1px solid var(--border)', borderRadius:'10px', color:'var(--text)', fontSize:'0.75rem', fontWeight:600 }}>
+                {bpLoading ? 'Loading…' : 'Refresh'}
               </button>
             </div>
 
-            {/* Platform tabs */}
-            <div style={{ display:'flex', gap:'0.4rem', overflowX:'auto', paddingBottom:'0.5rem', marginBottom:'1rem', scrollbarWidth:'none' }}>
-              {platforms.map(p => (
-                <button key={p} className="plat-btn"
-                  onClick={() => setActivePlatform(p)}
-                  style={{ padding:'0.4rem 0.9rem', background: activePlatform === p ? 'var(--purple)' : 'var(--card)', border:`1px solid ${activePlatform === p ? 'var(--purple)' : 'var(--border)'}`, borderRadius:'20px', color: activePlatform === p ? '#fff' : 'var(--muted)', fontSize:'0.75rem', fontWeight:600, whiteSpace:'nowrap', flexShrink:0 }}>
-                  {p}
-                </button>
-              ))}
-            </div>
+            {bpToast && (
+              <div style={{ position:'fixed', top:'1rem', left:'50%', transform:'translateX(-50%)', zIndex:500, padding:'0.6rem 1.1rem', background:'var(--card)', border:'1px solid var(--purple)', borderRadius:'10px', color:'var(--text)', fontSize:'0.8rem', fontWeight:600, boxShadow:'0 8px 24px rgba(0,0,0,0.35)' }}>{bpToast}</div>
+            )}
 
-            {/* Package price editors */}
-            <div style={{ display:'flex', flexDirection:'column', gap:'0.5rem' }}>
-              {DEFAULT_BOOST_PACKAGES.filter(p => p.platform === activePlatform).map((pkg, i) => (
-                <div key={pkg.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:'var(--card)', border:'1px solid var(--border)', borderRadius:'12px', padding:'0.8rem 1rem', animation:`fadeSlideIn 0.25s ease ${0.04*i}s both` }}>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontSize:'0.84rem', fontWeight:600, color:'var(--text)' }}>{pkg.name}</div>
-                    <div style={{ fontSize:'0.68rem', color:'var(--muted)', marginTop:'0.1rem' }}>Default: ₦{pkg.price.toLocaleString()}</div>
-                  </div>
-                  <div style={{ display:'flex', alignItems:'center', gap:'0.4rem', flexShrink:0 }}>
-                    <span style={{ fontSize:'0.82rem', color:'var(--muted)' }}>₦</span>
-                    <input className="price-input" type="number"
-                      value={getPrice(pkg.id)}
-                      onChange={e => setEditedPrices(prev => ({ ...prev, [pkg.id]: e.target.value }))}
-                      style={{ width:90, padding:'0.4rem 0.6rem', background:'var(--navy)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--gold)', fontSize:'0.88rem', fontWeight:700, fontFamily:'Outfit, sans-serif', textAlign:'right' }}
-                    />
-                  </div>
+            {bpError && <div style={{ padding:'0.8rem', background:'rgba(220,50,50,0.1)', border:'1px solid rgba(220,50,50,0.35)', borderRadius:'12px', color:'#ff6b6b', fontSize:'0.78rem', marginBottom:'1rem' }}>{bpError}</div>}
+            {!d && !bpError && <div style={{ color:'var(--muted)', fontSize:'0.8rem', padding:'1rem 0' }}>Loading prices…</div>}
+
+            {d && (<>
+              {/* Tier switch */}
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.5rem', marginBottom:'1rem' }}>
+                {[['standard','Standard Boost'],['turbo','Turbo Boost']].map(([id, label]) => (
+                  <button key={id} className="plat-btn" onClick={() => { setBpTier(id); setBpPlatform('All') }}
+                    style={{ padding:'0.7rem', background: bpTier === id ? 'var(--purple)' : 'var(--card)', border:`1px solid ${bpTier === id ? 'var(--purple)' : 'var(--border)'}`, borderRadius:'12px', color: bpTier === id ? '#fff' : 'var(--muted)', fontSize:'0.82rem', fontWeight:700, fontFamily:'Outfit, sans-serif' }}>
+                    {label}
+                    <div style={{ fontSize:'0.62rem', fontWeight:500, opacity:0.8, marginTop:'0.1rem' }}>{d.services.filter(x => x.tier === id).length} services</div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Whole-tier markup */}
+              <div style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:'14px', padding:'1rem', marginBottom:'1rem' }}>
+                <div style={{ fontSize:'0.78rem', fontWeight:700, color:'var(--text)', fontFamily:'Outfit, sans-serif' }}>Change every {tierLabel} price at once</div>
+                <div style={{ fontSize:'0.68rem', color:'var(--muted)', marginTop:'0.2rem', lineHeight:1.5 }}>
+                  Price = provider cost × dollar rate × markup. Lower the markup to cut all prices together. Prices you set by hand below are not touched by this.
                 </div>
-              ))}
-            </div>
+                <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', marginTop:'0.7rem', flexWrap:'wrap' }}>
+                  <span style={{ fontSize:'0.75rem', color:'var(--muted)' }}>Markup ×</span>
+                  <input className="price-input" type="number" step="0.05" min="0" inputMode="decimal"
+                    value={mEdit !== undefined ? mEdit : (effMarkup ?? '')}
+                    onChange={e => setBpMarkupEdit(prev => ({ ...prev, [bpTier]: e.target.value }))}
+                    style={{ width:90, padding:'0.45rem 0.6rem', background:'var(--navy)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--gold)', fontSize:'0.9rem', fontWeight:700, fontFamily:'Outfit, sans-serif', textAlign:'right' }} />
+                  <button className="action-btn" disabled={bpBusy === 'markup' || mEdit === undefined || mEdit === ''}
+                    onClick={async () => { const ok = await bpPost({ action:'set_markup', tier:bpTier, value:Number(mEdit) }, 'markup', 'Markup updated'); if (ok) setBpMarkupEdit(prev => { const n = { ...prev }; delete n[bpTier]; return n }) }}
+                    style={{ padding:'0.45rem 0.9rem', background:'var(--purple)', border:'none', borderRadius:'8px', color:'#fff', fontSize:'0.75rem', fontWeight:700, opacity:(mEdit === undefined || mEdit === '') ? 0.5 : 1 }}>
+                    {bpBusy === 'markup' ? 'Saving…' : 'Apply'}
+                  </button>
+                  {tierMarkup != null && (
+                    <button className="action-btn" disabled={bpBusy === 'markup-reset'}
+                      onClick={async () => { const ok = await bpPost({ action:'set_markup', tier:bpTier, value:null }, 'markup-reset', 'Back to the default markup'); if (ok) setBpMarkupEdit(prev => { const n = { ...prev }; delete n[bpTier]; return n }) }}
+                      style={{ padding:'0.45rem 0.8rem', background:'transparent', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--muted)', fontSize:'0.72rem', fontWeight:600 }}>
+                      Use default (×{d.settings.globalMarkup ?? '?'})
+                    </button>
+                  )}
+                </div>
+                <div style={{ fontSize:'0.66rem', color:'var(--muted)', marginTop:'0.55rem' }}>
+                  Now using ×{effMarkup ?? '?'}{tierMarkup == null ? ' (the site-wide default)' : ' (set for ' + tierLabel + ' only)'} · dollar rate ₦{d.settings.fxRate ?? '?'}
+                  {fxAgeDays != null && fxAgeDays > 14 && <span style={{ color:'#f5b942' }}> · rate last updated {fxAgeDays} days ago, check it is still right</span>}
+                </div>
+              </div>
 
-            <div style={{ marginTop:'1.2rem', padding:'0.9rem', background:'rgba(108,78,242,0.06)', border:'1px solid rgba(108,78,242,0.2)', borderRadius:'12px', fontSize:'0.75rem', color:'var(--muted)', lineHeight:1.6 }}>
-              💡 <strong style={{ color:'var(--text)' }}>How it works:</strong> Prices you set here are saved to Supabase and used live on the boosting page. Hit <strong style={{ color:'var(--purple2)' }}>Save All</strong> after editing. Changes take effect immediately for all users.
-            </div>
+              {/* Platform chips */}
+              <div style={{ display:'flex', gap:'0.4rem', overflowX:'auto', paddingBottom:'0.5rem', marginBottom:'0.8rem', scrollbarWidth:'none' }}>
+                {platformList.map(p => (
+                  <button key={p} className="plat-btn" onClick={() => setBpPlatform(p)}
+                    style={{ padding:'0.4rem 0.9rem', background: bpPlatform === p ? 'var(--purple)' : 'var(--card)', border:`1px solid ${bpPlatform === p ? 'var(--purple)' : 'var(--border)'}`, borderRadius:'20px', color: bpPlatform === p ? '#fff' : 'var(--muted)', fontSize:'0.75rem', fontWeight:600, whiteSpace:'nowrap', flexShrink:0, textTransform:'capitalize' }}>
+                    {p}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'0.6rem' }}>
+                <div style={{ fontSize:'0.7rem', color:'var(--muted)' }}>Prices are per 1,000. {customCount > 0 ? customCount + ' set by hand.' : 'All automatic.'}</div>
+                {customCount > 0 && (
+                  <button className="action-btn" disabled={bpBusy === 'clear-tier'}
+                    onClick={() => { if (window.confirm('Reset every hand-set ' + tierLabel + ' price back to automatic?')) bpPost({ action:'clear_tier_prices', tier:bpTier }, 'clear-tier', 'All ' + tierLabel + ' prices are automatic again') }}
+                    style={{ padding:'0.3rem 0.7rem', background:'transparent', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--muted)', fontSize:'0.68rem', fontWeight:600 }}>
+                    Reset all to automatic
+                  </button>
+                )}
+              </div>
+
+              {/* Service rows */}
+              <div style={{ display:'flex', flexDirection:'column', gap:'0.5rem' }}>
+                {shown.length === 0 && <div style={{ color:'var(--muted)', fontSize:'0.8rem', padding:'1rem 0' }}>No services here yet.</div>}
+                {shown.map((sv, i) => {
+                  const edit = bpEdits[sv.code]
+                  const dirty = edit !== undefined && edit !== '' && Number(edit) !== Number(sv.overridePer1k ?? sv.autoPer1k)
+                  const custom = sv.overridePer1k != null
+                  const typed = edit !== undefined && edit !== '' ? Number(edit) : sv.price
+                  const liveMargin = typed > 0 ? ((typed - sv.costPer1k) / typed) * 100 : null
+                  return (
+                    <div key={sv.code} style={{ background:'var(--card)', border:`1px solid ${custom ? 'rgba(108,78,242,0.45)' : 'var(--border)'}`, borderRadius:'12px', padding:'0.8rem 1rem', opacity: sv.active && !sv.syncError ? 1 : 0.55, animation:`fadeSlideIn 0.25s ease ${Math.min(i, 12) * 0.03}s both` }}>
+                      <div style={{ display:'flex', justifyContent:'space-between', gap:'0.6rem', alignItems:'flex-start' }}>
+                        <div style={{ minWidth:0, flex:1 }}>
+                          <div style={{ fontSize:'0.84rem', fontWeight:600, color:'var(--text)' }}>{sv.label}</div>
+                          <div style={{ fontSize:'0.66rem', color:'var(--muted)', marginTop:'0.15rem', textTransform:'capitalize' }}>
+                            {sv.platform}{sv.quality ? ' · ' + sv.quality : ''}{!sv.active ? ' · inactive' : ''}{sv.syncError ? ' · sync error' : ''}
+                          </div>
+                        </div>
+                        {custom && <span style={{ fontSize:'0.58rem', fontWeight:700, background:'rgba(108,78,242,0.18)', color:'var(--purple2)', borderRadius:'50px', padding:'0.15rem 0.5rem', flexShrink:0 }}>CUSTOM</span>}
+                      </div>
+                      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:'0.6rem', marginTop:'0.65rem', flexWrap:'wrap' }}>
+                        <div style={{ fontSize:'0.68rem', color:'var(--muted)', lineHeight:1.6 }}>
+                          Your cost {ngn(sv.costPer1k)}<br />
+                          Automatic {ngn(sv.autoPer1k)}<br />
+                          Margin <strong style={{ color: marginColor(liveMargin) }}>{liveMargin == null ? 'n/a' : liveMargin.toFixed(0) + '%'}</strong>
+                        </div>
+                        <div style={{ display:'flex', alignItems:'center', gap:'0.4rem' }}>
+                          <span style={{ fontSize:'0.82rem', color:'var(--muted)' }}>₦</span>
+                          <input className="price-input" type="number" inputMode="decimal" min="0" step="1"
+                            value={edit !== undefined ? edit : Math.round(sv.price * 100) / 100}
+                            onChange={e => setBpEdits(prev => ({ ...prev, [sv.code]: e.target.value }))}
+                            style={{ width:96, padding:'0.45rem 0.6rem', background:'var(--navy)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--gold)', fontSize:'0.9rem', fontWeight:700, fontFamily:'Outfit, sans-serif', textAlign:'right' }} />
+                          {dirty && (
+                            <button className="action-btn" disabled={bpBusy === sv.code}
+                              onClick={async () => { const ok = await bpPost({ action:'set_price', code:sv.code, pricePer1k:Number(edit) }, sv.code, 'Price saved'); if (ok) setBpEdits(prev => { const n = { ...prev }; delete n[sv.code]; return n }) }}
+                              style={{ padding:'0.45rem 0.8rem', background:'var(--purple)', border:'none', borderRadius:'8px', color:'#fff', fontSize:'0.74rem', fontWeight:700 }}>
+                              {bpBusy === sv.code ? '…' : 'Save'}
+                            </button>
+                          )}
+                          {!dirty && custom && (
+                            <button className="action-btn" disabled={bpBusy === sv.code}
+                              onClick={() => bpPost({ action:'clear_price', code:sv.code }, sv.code, 'Back to automatic')}
+                              style={{ padding:'0.45rem 0.7rem', background:'transparent', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--muted)', fontSize:'0.68rem', fontWeight:600 }}>
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div style={{ marginTop:'1.2rem', padding:'0.9rem', background:'rgba(108,78,242,0.06)', border:'1px solid rgba(108,78,242,0.2)', borderRadius:'12px', fontSize:'0.75rem', color:'var(--muted)', lineHeight:1.6 }}>
+                💡 <strong style={{ color:'var(--text)' }}>How it works:</strong> Each price is per 1,000 units, and customers pay it pro rata for their quantity. A price you type here replaces the automatic one for that service only. <strong style={{ color:'var(--purple2)' }}>Reset</strong> puts it back on automatic, so it follows the provider cost and the markup again. Saving below your cost asks you to confirm first.
+              </div>
+            </>)}
           </div>
-        )}
+          )
+        })()}
 
         {/* VPN STOCK */}
         {activeTab === 'vpn' && (
@@ -3161,6 +3323,7 @@ export default function AdminPanel() {
               if (tab.id === 'logs' && logs.length === 0) fetchLogs()
               if (tab.id === 'paystack' && !psData) fetchPaystack()
               if (tab.id === 'profit' && !profitData) fetchProfit()
+              if (tab.id === 'boost' && !bpData) fetchBoostPricing()
             }}
               style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:'0.22rem', background:'transparent', border:'none', padding:'0.3rem 0.5rem', borderRadius:'10px' }}>
               <div style={{ color: activeTab === tab.id ? 'var(--purple2)' : 'var(--muted)', transition:'color 0.15s' }}>{tab.icon}</div>

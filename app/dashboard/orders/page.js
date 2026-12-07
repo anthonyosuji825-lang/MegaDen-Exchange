@@ -13,6 +13,8 @@ export default function Orders() {
   const [profile, setProfile] = useState(null)
   const [isDesktop, setIsDesktop] = useState(false)
   const [query, setQuery] = useState('') // design-only: search within the loaded orders
+  const [copiedKey, setCopiedKey] = useState('')
+  const [checkingId, setCheckingId] = useState('')
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
@@ -43,20 +45,71 @@ export default function Orders() {
     load()
   }, [])
 
+  const reloadOrders = async () => {
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
+    const { data } = await supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
+    if (data) setOrders(data)
+  }
+
   // While anything is still pending or processing, quietly re-check every 30
   // seconds so a boost flips to Completed/Refunded without a manual refresh.
   // Stops by itself once nothing is in flight.
   useEffect(() => {
     if (!orders.some(o => o.status === 'pending' || o.status === 'processing')) return
-    const t = setInterval(async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data } = await supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
-      if (data) setOrders(data)
-    }, 30000)
+    const t = setInterval(() => { reloadOrders() }, 30000)
     return () => clearInterval(t)
   }, [orders])
+
+  // A number still waiting for its code: ask the server to check the provider
+  // every few seconds. That call saves the code onto the order the moment it
+  // arrives, so it shows here even if the buyer's page refreshed and left the
+  // buy screen. Stops by itself once no number is waiting.
+  const waitingNumberIds = orders
+    .filter(o => o.product_type === 'number' && (o.status === 'pending' || o.status === 'resolving'))
+    .slice(0, 5)
+    .map(o => o.id)
+    .join(',')
+  const checkNumber = async (id) => {
+    try {
+      const res = await fetch(`/api/numbers/sms?order_id=${encodeURIComponent(id)}`, { cache: 'no-store' })
+      if (!res.ok) return false
+      const data = await res.json()
+      return (data.status && data.status !== 'pending') || (Array.isArray(data.sms) && data.sms.length > 0)
+    } catch { return false }
+  }
+  useEffect(() => {
+    if (!waitingNumberIds) return
+    let stopped = false
+    const run = async () => {
+      let changed = false
+      for (const id of waitingNumberIds.split(',')) {
+        if (await checkNumber(id)) changed = true
+      }
+      if (changed && !stopped) reloadOrders()
+    }
+    run()
+    const t = setInterval(run, 6000)
+    return () => { stopped = true; clearInterval(t) }
+  }, [waitingNumberIds])
+
+  const checkNow = async (id) => {
+    setCheckingId(id)
+    await checkNumber(id)
+    await reloadOrders()
+    setCheckingId('')
+  }
+
+  const copyText = async (key, text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedKey(key)
+      setTimeout(() => setCopiedKey(k => (k === key ? '' : k)), 1800)
+    } catch {}
+  }
+  // Codes like "782-854" are pasted without the dash; anything with letters is left as is.
+  const copyableCode = (code) => (/^[\d\s-]+$/.test(code) ? code.replace(/[\s-]/g, '') : code)
 
   // 'active' only appears once the user actually has an active rental, so people
   // who never rent a number don't see an always-empty chip. Same for 'refunded'.
@@ -284,6 +337,13 @@ export default function Orders() {
                     const act = actionFor(order.product_type)
                     const color = categoryColor(order.product_type)
                     const i = idx++
+                    const isNumber = order.product_type === 'number'
+                    const smsCode = isNumber && order.details?.sms_code ? String(order.details.sms_code) : ''
+                    const smsText = isNumber && order.details?.sms_text ? String(order.details.sms_text) : ''
+                    const phone = isNumber && order.details?.phone ? String(order.details.phone) : ''
+                    const waiting = isNumber && !smsCode && (order.status === 'pending' || order.status === 'resolving')
+                    const expiresAt = order.details?.expires ? new Date(order.details.expires) : null
+                    const phoneShown = phone ? (phone.startsWith('+') ? phone : '+' + phone) : ''
                     return (
                       <div key={order.id} className="order-card"
                         style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 18, padding: '0.95rem 1rem', animation: mounted ? `fadeSlideIn 0.35s ease ${Math.min(i, 10) * 0.04}s both` : 'none' }}>
@@ -303,6 +363,56 @@ export default function Orders() {
                             </span>
                           </div>
                         </div>
+
+                        {/* NUMBER: saved code, or waiting for it */}
+                        {(smsCode || waiting) && (
+                          <div style={{ marginTop: '0.75rem', padding: '0.8rem 0.9rem', borderRadius: 14, background: smsCode ? 'rgba(29,158,117,0.08)' : 'rgba(240,180,41,0.07)', border: `1px solid ${smsCode ? 'rgba(29,158,117,0.3)' : 'rgba(240,180,41,0.28)'}` }}>
+                            {phoneShown && (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.55rem' }}>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '0.62rem', color: 'var(--muted)', letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700 }}>Your number</div>
+                                  <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.92rem', color: 'var(--text)', marginTop: '0.1rem' }}>{phoneShown}</div>
+                                </div>
+                                <button onClick={() => copyText(order.id + ':phone', phone.replace(/^\+/, ''))} className="o-action"
+                                  style={{ padding: '0.3rem 0.75rem', borderRadius: 50, background: 'rgba(108,78,242,0.1)', border: '1px solid rgba(108,78,242,0.25)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--purple2)', cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' }}>
+                                  {copiedKey === order.id + ':phone' ? 'Copied' : 'Copy number'}
+                                </button>
+                              </div>
+                            )}
+                            {smsCode ? (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '0.62rem', color: '#34d399', letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700 }}>Your code</div>
+                                  <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 900, fontSize: '1.5rem', letterSpacing: '0.08em', color: 'var(--text)', marginTop: '0.1rem', wordBreak: 'break-all' }}>{smsCode}</div>
+                                </div>
+                                <button onClick={() => copyText(order.id + ':code', copyableCode(smsCode))}
+                                  style={{ padding: '0.5rem 0.95rem', borderRadius: 12, background: 'var(--purple)', border: 'none', fontSize: '0.78rem', fontWeight: 700, color: '#fff', cursor: 'pointer', flexShrink: 0, fontFamily: 'Outfit, sans-serif' }}>
+                                  {copiedKey === order.id + ':code' ? 'Copied' : 'Copy code'}
+                                </button>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f0b429', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', animation: 'pulse 1.4s ease infinite' }} />
+                                    Waiting for your code
+                                  </div>
+                                  <div style={{ fontSize: '0.68rem', color: 'var(--muted)', marginTop: '0.15rem' }}>
+                                    It will appear here as soon as it arrives{expiresAt && !Number.isNaN(expiresAt.getTime()) ? ` · number valid until ${expiresAt.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}` : ''}
+                                  </div>
+                                </div>
+                                <button onClick={() => checkNow(order.id)} disabled={checkingId === order.id} className="o-action"
+                                  style={{ padding: '0.4rem 0.85rem', borderRadius: 50, background: 'rgba(108,78,242,0.1)', border: '1px solid rgba(108,78,242,0.25)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--purple2)', cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' }}>
+                                  {checkingId === order.id ? 'Checking…' : 'Check now'}
+                                </button>
+                              </div>
+                            )}
+                            {smsCode && smsText && smsText !== smsCode && (
+                              <div style={{ marginTop: '0.55rem', fontSize: '0.7rem', color: 'var(--muted)', lineHeight: 1.5, wordBreak: 'break-word' }}>{smsText.length > 160 ? smsText.slice(0, 160) + '…' : smsText}</div>
+                            )}
+                          </div>
+                        )}
+
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px dashed var(--border)' }}>
                           <div style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>
                             {new Date(order.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}

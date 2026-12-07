@@ -297,6 +297,8 @@ export default function AdminPanel() {
   const [bpMarkupEdit, setBpMarkupEdit] = useState({})
   const [bpBusy, setBpBusy] = useState('')
   const [bpToast, setBpToast] = useState('')
+  const [ordCopied, setOrdCopied] = useState('')
+  const [ordRefreshing, setOrdRefreshing] = useState(false)
   const [fundForm, setFundForm] = useState({ amount:'', paidNgn:'', balanceAfter:'', note:'' })
   const [fundSaving, setFundSaving] = useState(false)
   const [fundMsg, setFundMsg] = useState('')
@@ -471,6 +473,24 @@ export default function AdminPanel() {
       console.error('Failed to fetch logs', e)
     }
     setLogsLoading(false)
+  }
+
+  const refreshOrders = async () => {
+    setOrdRefreshing(true)
+    try {
+      const supabase = createClient()
+      const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false })
+      if (data) setOrders(data)
+    } catch {}
+    setOrdRefreshing(false)
+  }
+
+  const ordCopy = async (key, text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setOrdCopied(key)
+      setTimeout(() => setOrdCopied(k => (k === key ? '' : k)), 1800)
+    } catch {}
   }
 
   const fetchBoostPricing = async () => {
@@ -1427,6 +1447,11 @@ export default function AdminPanel() {
           <div style={{ animation:'fadeSlideIn 0.4s ease' }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'0.9rem' }}>
               <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.92rem', color:'var(--text)' }}>Orders ({filteredOrders.length})</div>
+              <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
+              <button className="action-btn" onClick={refreshOrders} disabled={ordRefreshing}
+                style={{ padding:'0.35rem 0.7rem', background:'var(--card)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--text)', fontSize:'0.75rem', fontWeight:600 }}>
+                {ordRefreshing ? 'Loading…' : 'Refresh'}
+              </button>
               <select value={orderFilter} onChange={e => setOrderFilter(e.target.value)}
                 style={{ padding:'0.35rem 0.7rem', background:'var(--card)', border:'1px solid var(--border)', borderRadius:'8px', color:'var(--text)', fontSize:'0.75rem', outline:'none' }}>
                 <option value="all">All</option>
@@ -1439,6 +1464,7 @@ export default function AdminPanel() {
                 <option value="expired">Expired</option>
                 <option value="banned">Banned</option>
               </select>
+              </div>
             </div>
             <div style={{ display:'flex', flexDirection:'column', gap:'0.6rem' }}>
               {filteredOrders.map((order, i) => {
@@ -1455,6 +1481,52 @@ export default function AdminPanel() {
                         <span style={{ padding:'0.2rem 0.55rem', borderRadius:'50px', background:s.bg, color:s.color, fontSize:'0.65rem', fontWeight:600, textTransform:'capitalize' }}>{order.status}</span>
                       </div>
                     </div>
+
+                    {order.product_type === 'number' && (() => {
+                      const code = order.details?.sms_code ? String(order.details.sms_code) : ''
+                      const text = order.details?.sms_text ? String(order.details.sms_text) : ''
+                      const ph = order.details?.phone ? String(order.details.phone) : ''
+                      const phShown = ph ? (ph.startsWith('+') ? ph : '+' + ph) : ''
+                      const waitingCode = !code && (order.status === 'pending' || order.status === 'resolving')
+                      if (!code && !waitingCode && !phShown) return null
+                      return (
+                        <div style={{ marginBottom:'0.7rem', padding:'0.7rem 0.8rem', borderRadius:'12px', background: code ? 'rgba(29,158,117,0.08)' : 'rgba(240,180,41,0.07)', border:`1px solid ${code ? 'rgba(29,158,117,0.3)' : 'rgba(240,180,41,0.28)'}` }}>
+                          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.5rem', flexWrap:'wrap' }}>
+                            <div style={{ minWidth:0 }}>
+                              <div style={{ fontSize:'0.6rem', color:'var(--muted)', letterSpacing:'0.08em', textTransform:'uppercase', fontWeight:700 }}>
+                                Number{order.details?.provider ? ' · ' + order.details.provider : ''}{order.details?.service ? ' · ' + order.details.service : ''}
+                              </div>
+                              <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.88rem', color:'var(--text)', marginTop:'0.1rem' }}>{phShown || 'Unknown'}</div>
+                            </div>
+                            {phShown && (
+                              <button className="action-btn" onClick={() => ordCopy(order.id + ':phone', ph.replace(/^\+/, ''))}
+                                style={{ padding:'0.3rem 0.7rem', background:'rgba(108,78,242,0.1)', border:'1px solid rgba(108,78,242,0.25)', borderRadius:'50px', color:'var(--purple2)', fontSize:'0.68rem', fontWeight:700 }}>
+                                {ordCopied === order.id + ':phone' ? 'Copied' : 'Copy number'}
+                              </button>
+                            )}
+                          </div>
+                          {code ? (
+                            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.5rem', marginTop:'0.55rem' }}>
+                              <div style={{ minWidth:0 }}>
+                                <div style={{ fontSize:'0.6rem', color:'#34d399', letterSpacing:'0.08em', textTransform:'uppercase', fontWeight:700 }}>Code received</div>
+                                <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:900, fontSize:'1.3rem', letterSpacing:'0.08em', color:'var(--text)', wordBreak:'break-all' }}>{code}</div>
+                              </div>
+                              <button className="action-btn" onClick={() => ordCopy(order.id + ':code', /^[\d\s-]+$/.test(code) ? code.replace(/[\s-]/g, '') : code)}
+                                style={{ padding:'0.45rem 0.85rem', background:'var(--purple)', border:'none', borderRadius:'10px', color:'#fff', fontSize:'0.74rem', fontWeight:700 }}>
+                                {ordCopied === order.id + ':code' ? 'Copied' : 'Copy code'}
+                              </button>
+                            </div>
+                          ) : waitingCode ? (
+                            <div style={{ marginTop:'0.5rem', fontSize:'0.72rem', color:'#f0b429', fontWeight:600 }}>Waiting for the code. Press Refresh to check again.</div>
+                          ) : (
+                            <div style={{ marginTop:'0.5rem', fontSize:'0.7rem', color:'var(--muted)' }}>No code was received for this order.</div>
+                          )}
+                          {code && text && text !== code && (
+                            <div style={{ marginTop:'0.5rem', fontSize:'0.68rem', color:'var(--muted)', lineHeight:1.5, wordBreak:'break-word' }}>{text.length > 200 ? text.slice(0, 200) + '…' : text}</div>
+                          )}
+                        </div>
+                      )
+                    })()}
 
                     {order.status === 'resolving' && (
                       <div style={{ marginBottom:'0.7rem', padding:'0.6rem 0.75rem', background:'rgba(255,159,67,0.1)', border:'1px solid rgba(255,159,67,0.3)', borderRadius:'10px', fontSize:'0.7rem', color:'#ff9f43', lineHeight:1.5 }}>

@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import AdminSidebar from '@/components/AdminSidebar'
 import { AnnouncementCard } from '@/components/AnnouncementPopup'
+import AdminTutorials from '@/components/AdminTutorials'
+import { FrostLayer, frostBar, frostTab, frostLabel, frostName, clampLevel } from '@/components/FrostLayer'
 
 // Boosting packages — mirrors boosting page exactly
 // Prices stored in Supabase `boost_prices` table; fallback to these defaults
@@ -225,8 +227,8 @@ export default function AdminPanel() {
   const [subKeys, setSubKeys] = useState([])
 
   // Settings
-  const [settings, setSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '', festive_enabled: 'false', festive_promo_id: 'xmas-2026', festive_started_at: '', festive_end_at: '', festive_bonus_amount: '2000', festive_required_referrals: '2', festive_min_order_ngn: '0', festive_max_bonuses: '100' })
-  const [editedSettings, setEditedSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '', festive_enabled: 'false', festive_promo_id: 'xmas-2026', festive_started_at: '', festive_end_at: '', festive_bonus_amount: '2000', festive_required_referrals: '2', festive_min_order_ngn: '0', festive_max_bonuses: '100' })
+  const [settings, setSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '', festive_enabled: 'false', festive_promo_id: 'xmas-2026', festive_started_at: '', festive_end_at: '', festive_bonus_amount: '2000', festive_required_referrals: '2', festive_min_order_ngn: '0', festive_max_bonuses: '100', festive_freeze_level: '40' })
+  const [editedSettings, setEditedSettings] = useState({ usd_to_ngn_rate: '1600', markup_multiplier: '3.5', fleexa_markup_percent: '15', fleexa_sms6_markup_percent: '', fleexa_email_markup_percent: '15', fleexa_proxy_markup_percent: '15', fleexa_esim_markup_percent: '15', fleexa_rent_margin_percent: '50', bills_broadcast_enabled: 'false', bills_broadcast_message: '', boost_broadcast_enabled: 'false', boost_broadcast_message: '', festive_enabled: 'false', festive_promo_id: 'xmas-2026', festive_started_at: '', festive_end_at: '', festive_bonus_amount: '2000', festive_required_referrals: '2', festive_min_order_ngn: '0', festive_max_bonuses: '100', festive_freeze_level: '40' })
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSaved, setSettingsSaved] = useState(false)
   const [settingsError, setSettingsError] = useState('')
@@ -1060,6 +1062,7 @@ export default function AdminPanel() {
     { id: 'subs',     label: 'Subs',      icon: <SubsIcon /> },
     { id: 'notify',   label: 'Notify',    icon: <MailIcon /> },
     { id: 'popups',   label: 'Popups',    icon: <BellIcon /> },
+    { id: 'tutorials', label: 'Videos',   icon: <VideoIcon /> },
     { id: 'paystack', label: 'Paystack',  icon: <MoneyIcon /> },
     { id: 'profit',   label: 'Profit',    icon: <MoneyIcon /> },
     { id: 'logs',     label: 'Logs',      icon: <LogsIcon /> },
@@ -2391,6 +2394,8 @@ export default function AdminPanel() {
         })()}
 
         {/* PROFIT TAB */}
+        {activeTab === 'tutorials' && <AdminTutorials isDesktop={isDesktop} />}
+
         {activeTab === 'profit' && (() => {
           const fmt = (n) => '₦' + Math.round(Number(n || 0)).toLocaleString('en-NG')
           const signed = (n) => (n > 0 ? '+' : n < 0 ? '-' : '') + fmt(Math.abs(n))
@@ -3140,6 +3145,54 @@ export default function AdminPanel() {
                 )}
               </div>
 
+              {/* FREEZE EFFECT (mobile menu) */}
+              {(() => {
+                const level = clampLevel(editedSettings.festive_freeze_level ?? 40)
+                const setLevel = (v) => setEditedSettings(s => ({ ...s, festive_freeze_level: String(clampLevel(v)) }))
+                const tabs = ['Home', 'Orders', 'Wallet', 'Profile']
+                return (
+                  <div style={{ borderTop:'1px solid var(--border)', paddingTop:'0.9rem', marginBottom:'0.9rem' }}>
+                    <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.6rem', marginBottom:'0.3rem' }}>
+                      <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.82rem', color:'var(--text)' }}>❄️ Freeze effect (mobile menu)</div>
+                      <div style={{ fontSize:'0.74rem', fontWeight:700, color: level === 0 ? 'var(--muted)' : '#8cc4ff' }}>{frostName(level)} · {level}%</div>
+                    </div>
+                    <div style={{ fontSize:'0.68rem', color:'var(--muted)', lineHeight:1.55, marginBottom:'0.7rem' }}>
+                      Makes the menu at the bottom of the phone screen look frozen: icy glass, frost and icicles. Slide to 0 for no freezing. It only shows while Festive Season Mode is on.
+                    </div>
+                    <input type="range" min="0" max="100" step="5" value={level} onChange={e => setLevel(e.target.value)}
+                      aria-label="Freeze intensity" style={{ width:'100%', accentColor:'#6c4ef2', marginBottom:'0.5rem' }} />
+                    <div style={{ display:'flex', gap:'0.45rem', flexWrap:'wrap', marginBottom:'0.9rem' }}>
+                      {[['None', 0], ['Light', 25], ['Medium', 55], ['Heavy', 90]].map(([name, v]) => {
+                        const on = frostName(level) === name
+                        return (
+                          <button key={name} type="button" onClick={() => setLevel(v)} aria-pressed={on}
+                            style={{ padding:'0.4rem 0.85rem', borderRadius:999, fontSize:'0.72rem', fontWeight:600, cursor:'pointer', background: on ? 'var(--purple)' : 'var(--navy)', border:`1px solid ${on ? 'var(--purple)' : 'var(--border)'}`, color: on ? '#fff' : 'var(--text)' }}>
+                            {name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div style={{ fontSize:'0.62rem', color:'var(--muted)', letterSpacing:'0.1em', textTransform:'uppercase', fontWeight:700, marginBottom:'0.5rem' }}>Live preview</div>
+                    <div style={{ background:'linear-gradient(180deg, #0b0d1e, #10132b)', border:'1px solid var(--border)', borderRadius:14, padding:'1.1rem 0.9rem 1.6rem' }}>
+                      <div style={{ position:'relative', maxWidth:340, margin:'0 auto', background:'rgba(22,27,48,0.92)', border:'1px solid var(--border)', borderRadius:26, boxShadow:'0 12px 32px rgba(0,0,0,0.35)', padding:'0.55rem 0.6rem', display:'flex', justifyContent:'space-between', ...frostBar(level), bottom:'auto' }}>
+                        <FrostLayer level={level} />
+                        {tabs.map((t, i) => {
+                          const on = i === 0
+                          return (
+                            <div key={t} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:'0.25rem', flex:1, position:'relative', zIndex:1 }}>
+                              <div style={{ width:34, height:34, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', background: on ? 'var(--purple2)' : 'transparent', color: on ? '#fff' : 'var(--muted)', ...frostTab(level, on) }}>
+                                <span style={{ width:14, height:14, borderRadius:4, border:'2px solid currentColor', display:'block' }} />
+                              </div>
+                              <span style={{ fontSize:'0.58rem', fontWeight: on ? 700 : 500, color: frostLabel(level, on) || (on ? 'var(--purple2)' : 'var(--muted)') }}>{t}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
+
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.6rem', flexWrap:'wrap', fontSize:'0.68rem', color:'var(--muted)' }}>
                 <span>
                   Promo <strong style={{ color:'var(--text)' }}>{editedSettings.festive_promo_id}</strong>
@@ -3419,6 +3472,7 @@ function SubsIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" 
 function LogsIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg> }
 function MailIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22 6 12 13 2 6"/></svg> }
 function SettingsIcon(){ return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> }
+function VideoIcon()   { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="M22 8l-6 4 6 4V8z"/></svg> }
 function BellIcon()    { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> }
 
 // ── Festive season mode helpers ──

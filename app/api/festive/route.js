@@ -79,6 +79,8 @@ export async function GET() {
       bonus_amount: bonusAmount,
       required_referrals: required,
       min_order_ngn: minAmount,
+      // 0 = no freezing on the mobile menu, 100 = heavily frozen (default 40 until you set it)
+      freeze_level: Math.max(0, Math.min(100, Math.round(num(s.festive_freeze_level, 40)))),
       me: null,
     }
 

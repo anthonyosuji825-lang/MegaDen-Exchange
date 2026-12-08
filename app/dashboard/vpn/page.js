@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
 import LoadingScreen from '@/components/RouteLoader'
+import PageBanners from '@/components/PageBanners'
 
 const VPN_PLANS = [
   { id: '1m', name: '1 Month', days: 30, price: 1500, badge: null, desc: 'Great for short-term use' },
@@ -170,6 +171,7 @@ export default function VPN() {
           <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '0.9rem', color: 'var(--gold)' }}>₦{balance.toLocaleString()}</div>
         </div>
       </div>
+      <PageBanners page="vpn" maxWidth={560} />
 
       <div style={{ padding: '1.2rem 1.4rem', maxWidth: 560, margin: '0 auto' }}>
 

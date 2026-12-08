@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { categoryLabel } from '@/lib/tutorialConfig'
+import PageBanners from '@/components/PageBanners'
 
 const FAQ_CATEGORIES = [
   {
@@ -244,6 +245,7 @@ export default function HelpCenter() {
           <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>FAQs & support</div>
         </div>
       </div>
+      <PageBanners page="help" maxWidth={640} />
 
       <div style={{ padding: '1.2rem 1.4rem', maxWidth: 640, margin: '0 auto' }}>
 

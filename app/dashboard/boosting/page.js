@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase'
 import Link from 'next/link'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 // ─── PLATFORM ICONS (unchanged from the original design) ─────────────────
 const PlatformIcon = ({ id, size = 26 }) => {
@@ -482,6 +483,7 @@ export default function Boosting() {
           </span>
         </Link>
       </div>
+      <PageBanners page="boosting" maxWidth={480} />
 
       <div style={{ padding:'1.2rem', maxWidth:480, margin:'0 auto' }}>
 

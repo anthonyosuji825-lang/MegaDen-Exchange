@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 const ACCENT = '#4687ff'
 const CANCEL_LOCK_MS = 150 * 1000 // Fleexa refuses a cancel in the first 2 minutes; +30s margin (keep in sync with lib/emailOrders.js)
@@ -315,6 +316,7 @@ export default function EmailOtpPage() {
             </span>
           </Link>
         </div>
+        <PageBanners page="email" maxWidth={480} />
 
         <div style={{ padding: '1.2rem', maxWidth: 480, margin: '0 auto' }}>
           {/* ── TABS ── */}

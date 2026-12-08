@@ -5,6 +5,7 @@ import Link from 'next/link'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 const services = [
   { id: 'whatsapp',   name: 'WhatsApp',    color: '#25d366' },
@@ -687,6 +688,7 @@ export default function BuyNumbers() {
           </span>
         </Link>
       </div>
+      <PageBanners page="numbers" maxWidth={480} />
 
       <div style={{ padding: '1.2rem', maxWidth: 480, margin: '0 auto' }}>
 

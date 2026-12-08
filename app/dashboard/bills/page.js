@@ -5,6 +5,7 @@ import Link from 'next/link'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 const TABS = [
   { id: 'airtime', label: 'Airtime', Icon: PhoneIcon },
@@ -115,6 +116,7 @@ export default function BillsPage() {
             <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--purple)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PlusIcon size={11} /></span>
           </Link>
         </div>
+        <PageBanners page="bills" maxWidth={480} />
 
         <div style={{ padding: '1.2rem', maxWidth: 480, margin: '0 auto' }}>
           {/* ── BROADCAST ── */}

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 const ACCENT = '#a78bfa'
 
@@ -290,6 +291,7 @@ export default function EsimPage() {
             <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--purple)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PlusIcon /></span>
           </Link>
         </div>
+        <PageBanners page="esim" maxWidth={520} />
 
         <div style={{ padding: '1.2rem', maxWidth: 520, margin: '0 auto' }}>
           {/* TABS */}

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import AdminSidebar from '@/components/AdminSidebar'
 import { AnnouncementCard } from '@/components/AnnouncementPopup'
+import AdminPageBanners from '@/components/AdminPageBanners'
 import AdminTutorials from '@/components/AdminTutorials'
 import { FrostLayer, frostBar, frostTab, frostLabel, frostName, clampLevel } from '@/components/FrostLayer'
 
@@ -2012,6 +2013,8 @@ export default function AdminPanel() {
         {/* POPUPS TAB */}
         {activeTab === 'popups' && (
           <div style={{ animation:'fadeSlideIn 0.4s ease' }}>
+            <AdminPageBanners isDesktop={isDesktop} />
+
             <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:'0.8rem', marginBottom:'1.1rem' }}>
               <div>
                 <div style={{ fontFamily:'Outfit, sans-serif', fontWeight:700, fontSize:'0.92rem', color:'var(--text)', marginBottom:'0.3rem' }}>Popup announcements</div>

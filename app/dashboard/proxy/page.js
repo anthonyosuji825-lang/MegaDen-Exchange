@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 const ACCENT = '#2dd4bf'
 const POPULAR_CODES = ['US', 'GB', 'NG', 'CA', 'DE', 'FR', 'AU', 'NL', 'BR', 'IN', 'ES', 'IT', 'JP', 'ZA', 'AE', 'SG']
@@ -281,6 +282,7 @@ export default function ProxyPage() {
             </span>
           </Link>
         </div>
+        <PageBanners page="proxy" maxWidth={480} />
 
         <div style={{ padding: '1.2rem', maxWidth: 480, margin: '0 auto' }}>
           {/* ── TABS ── */}

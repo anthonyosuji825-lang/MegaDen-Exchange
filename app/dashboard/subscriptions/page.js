@@ -5,6 +5,7 @@ import Link from 'next/link'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
 import LoadingScreen from '@/components/LoadingScreen'
+import PageBanners from '@/components/PageBanners'
 
 const DEFAULT_SERVICES = [
   {
@@ -235,6 +236,7 @@ export default function DigitalSubscriptions() {
           <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.82rem', color: 'var(--gold)' }}>₦{balance.toLocaleString()}</span>
         </div>
       </div>
+      <PageBanners page="subscriptions" maxWidth={560} />
 
       <div style={{ padding: '1.2rem 1.4rem', maxWidth: isDesktop ? 560 : 'none', margin: isDesktop ? '0 auto' : 0 }}>
         {success ? (

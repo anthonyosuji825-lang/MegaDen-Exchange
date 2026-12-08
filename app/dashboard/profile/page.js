@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 const WHATSAPP_CHANNEL_URL = 'https://wa.me/17656822078'
 const TELEGRAM_CHANNEL_URL = 'https://t.me/+3cblEJBfh1owOTJk'
@@ -187,6 +188,7 @@ export default function Profile() {
           {editing ? 'Cancel' : <><EditIcon /> Edit</>}
         </button>
       </div>
+      <PageBanners page="profile" maxWidth={560} />
 
       <div className="profile-shell">
 

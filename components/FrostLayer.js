@@ -38,6 +38,7 @@ export function frostBar(level) {
   const L = clampLevel(level) / 100
   if (L === 0) return {}
   return {
+    '--frost': L,
     background: `linear-gradient(180deg, rgba(205,232,255,${(0.1 + 0.26 * L).toFixed(3)}) 0%, rgba(120,170,230,${(0.06 + 0.2 * L).toFixed(3)}) 100%), rgba(22,27,48,0.92)`,
     border: `1px solid rgba(190,225,255,${(0.25 + 0.5 * L).toFixed(3)})`,
     boxShadow: [
@@ -124,11 +125,33 @@ export function FrostLayer({ level }) {
       <style>{`
         @keyframes frostTwinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(25deg); } }
         @media (prefers-reduced-motion: reduce) { .frost-spark { animation: none !important; opacity: 0.7 !important; } }
+        /* Light mode: the page is pale, so the ice uses deeper blues to stay visible */
+        /* the app's light theme repaints the menu white, so the ice bar is restyled here (doubled class = wins) */
+        html[data-theme="light"] .frost-bar.frost-bar {
+          background: linear-gradient(180deg, rgba(240, 249, 255, 0.97), rgba(204, 228, 250, 0.97)) !important;
+          border: 1px solid rgba(110, 170, 235, calc(0.5 + 0.4 * var(--frost))) !important;
+          box-shadow:
+            0 12px 30px rgba(50, 90, 170, 0.28),
+            0 0 calc(10px + 24px * var(--frost)) rgba(70, 150, 235, calc(0.22 + 0.4 * var(--frost))),
+            inset 0 1px 0 rgba(255, 255, 255, 0.55),
+            inset 0 0 calc(8px + 20px * var(--frost)) rgba(170, 215, 255, calc(0.1 + 0.25 * var(--frost))) !important;
+        }
+        html[data-theme="light"] .frost-bar .frost-tab-off { color: #46688f !important; }
+        html[data-theme="light"] .frost-bar .frost-label-off { color: #42648f !important; }
+        html[data-theme="light"] .frost-bar .frost-label-on { color: #2f5fd0 !important; }
+        html[data-theme="light"] .frost-bar .frost-noise { mix-blend-mode: multiply; filter: brightness(0.3) sepia(1) hue-rotate(175deg) saturate(3); opacity: 0.35 !important; }
+        html[data-theme="light"] .frost-bar .frost-spark path { fill: #4f98e6; }
+        html[data-theme="light"] .frost-ice-a { stop-color: #d9edff; }
+        html[data-theme="light"] .frost-ice-b { stop-color: #4f98e6; stop-opacity: 0.6; }
+        html[data-theme="light"] .frost-ice-path { stroke: rgba(55, 115, 200, 0.8); }
+        html[data-theme="light"] .frost-rime-a { stop-color: #eaf5ff; }
+        html[data-theme="light"] .frost-rime-b { stop-color: #7db3ee; stop-opacity: 0.95; }
+        html[data-theme="light"] .frost-rime-path { stroke: rgba(55, 115, 200, 0.6); stroke-width: 0.9; }
       `}</style>
 
       {/* frosted glass texture, behind the icons */}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
-        <div style={{ position: 'absolute', inset: 0, backgroundImage: NOISE, backgroundSize: '170px 170px', opacity: 0.08 + 0.3 * L, mixBlendMode: 'screen' }} />
+        <div className="frost-noise" style={{ position: 'absolute', inset: 0, backgroundImage: NOISE, backgroundSize: '170px 170px', opacity: 0.08 + 0.3 * L, mixBlendMode: 'screen' }} />
         <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(ellipse at 50% 130%, rgba(210,236,255,${(0.05 + 0.3 * L).toFixed(3)}), transparent 62%)` }} />
       </div>
 
@@ -137,11 +160,11 @@ export function FrostLayer({ level }) {
         style={{ position: 'absolute', left: 16, right: 16, top: -Math.round(rimH * 0.6), height: rimH, width: 'calc(100% - 32px)', pointerEvents: 'none', zIndex: 2, opacity: 0.4 + 0.55 * L }}>
         <defs>
           <linearGradient id={`${uid}r`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
-            <stop offset="1" stopColor="#bfe0ff" stopOpacity="0.55" />
+            <stop className="frost-rime-a" offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop className="frost-rime-b" offset="1" stopColor="#bfe0ff" stopOpacity="0.55" />
           </linearGradient>
         </defs>
-        <path d={rime} fill={`url(#${uid}r)`} />
+        <path className="frost-rime-path" d={rime} fill={`url(#${uid}r)`} vectorEffect="non-scaling-stroke" />
       </svg>
 
       {/* icicles hanging from the bottom edge */}
@@ -149,11 +172,11 @@ export function FrostLayer({ level }) {
         style={{ position: 'absolute', left: 18, right: 18, top: 'calc(100% - 3px)', height: iceH, width: 'calc(100% - 36px)', pointerEvents: 'none', zIndex: 2, opacity: 0.55 + 0.4 * L }}>
         <defs>
           <linearGradient id={`${uid}i`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#eef8ff" stopOpacity="0.95" />
-            <stop offset="1" stopColor="#8cc8ff" stopOpacity="0.2" />
+            <stop className="frost-ice-a" offset="0" stopColor="#eef8ff" stopOpacity="0.95" />
+            <stop className="frost-ice-b" offset="1" stopColor="#8cc8ff" stopOpacity="0.2" />
           </linearGradient>
         </defs>
-        <path d={icicles} fill={`url(#${uid}i)`} stroke="rgba(255,255,255,0.45)" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
+        <path className="frost-ice-path" d={icicles} fill={`url(#${uid}i)`} stroke="rgba(255,255,255,0.45)" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
       </svg>
 
       {/* sparkles */}

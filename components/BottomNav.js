@@ -22,7 +22,7 @@ export default function BottomNav() {
   const freeze = festive.active ? festive.freeze : 0
 
   return (
-    <div style={{
+    <div className={freeze > 0 ? 'frost-bar' : undefined} style={{
       position: 'fixed', left: '0.9rem', right: '0.9rem', bottom: 'calc(0.85rem + env(safe-area-inset-bottom))',
       background: 'rgba(22,27,48,0.92)', backdropFilter: 'blur(24px)', border: '1px solid var(--border)',
       borderRadius: 26, boxShadow: '0 12px 32px rgba(0,0,0,0.35)', padding: '0.55rem 0.6rem',
@@ -42,7 +42,7 @@ export default function BottomNav() {
           <Link key={t.href} href={t.href} className="bottom-nav-item"
             style={{ display: 'flex', justifyContent: 'center', flex: 1, textDecoration: 'none', position: 'relative', zIndex: 1 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{
+              <div className={freeze > 0 && !active ? 'frost-tab-off' : undefined} style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 width: 34, height: 34, borderRadius: 12,
                 background: active ? 'var(--purple2)' : 'transparent',
@@ -52,7 +52,7 @@ export default function BottomNav() {
               }}>
                 <Icon size={18} />
               </div>
-              <span style={{ fontSize: '0.58rem', color: frostLabel(freeze, active) || (active ? 'var(--purple2)' : 'var(--muted)'), fontWeight: active ? 700 : 500, transition: 'color 0.2s ease' }}>{t.label}</span>
+              <span className={freeze > 0 ? (active ? 'frost-label-on' : 'frost-label-off') : undefined} style={{ fontSize: '0.58rem', color: frostLabel(freeze, active) || (active ? 'var(--purple2)' : 'var(--muted)'), fontWeight: active ? 700 : 500, transition: 'color 0.2s ease' }}>{t.label}</span>
             </div>
           </Link>
         )

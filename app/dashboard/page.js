@@ -14,6 +14,7 @@ import SpendTierCard from '@/components/SpendTierCard'
 import { NON_SPEND_STATUSES } from '@/lib/spend-tiers'
 import LogoMark from '@/components/LogoMark'
 import FestiveBanner from '@/components/FestiveBanner'
+import PageBanners from '@/components/PageBanners'
 import FestiveSnow from '@/components/FestiveSnow'
 import { useFestive } from '@/lib/useFestive'
 
@@ -409,6 +410,7 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <PageBanners page="home" bare maxWidth={560} align="left" />
         <FestiveBanner />
 
         {/* STATS ROW */}
@@ -631,6 +633,7 @@ function DesktopDashboard({
           </div>
         </div>
 
+        <PageBanners page="home" bare maxWidth={820} align="left" />
         <FestiveBanner style={{ marginBottom: '1.4rem' }} />
 
         {/* WALLET + STATS ROW */}

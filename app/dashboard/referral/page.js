@@ -6,6 +6,7 @@ import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
 import LoadingScreen from '@/components/RouteLoader'
 import FestiveBanner from '@/components/FestiveBanner'
+import PageBanners from '@/components/PageBanners'
 
 export default function Referral() {
   const [profile, setProfile] = useState(null)
@@ -145,6 +146,7 @@ export default function Referral() {
           <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>Invite friends and earn ₦500 per referral</div>
         </div>
       </div>
+      <PageBanners page="referral" maxWidth={600} />
 
       <div style={{ padding: '1.2rem 1.4rem', maxWidth: isDesktop ? 600 : 'none', margin: isDesktop ? '0 auto' : 0 }}>
 

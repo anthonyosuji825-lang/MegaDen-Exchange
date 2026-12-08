@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import LoadingScreen from '@/components/RouteLoader'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 export default function Wallet() {
   const [profile, setProfile] = useState(null)
@@ -148,6 +149,7 @@ export default function Wallet() {
           <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>Fund your account and view transactions</div>
         </div>
       </div>
+      <PageBanners page="wallet" maxWidth={560} />
 
       <div style={{ padding: '1.2rem 1.4rem', maxWidth: isDesktop ? 560 : 'none', margin: isDesktop ? '0 auto' : 0 }}>
 

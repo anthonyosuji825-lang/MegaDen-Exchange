@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import BottomNav from '@/components/BottomNav'
 import DesktopSidebar from '@/components/DesktopSidebar'
+import PageBanners from '@/components/PageBanners'
 
 export default function Orders() {
   const [orders, setOrders] = useState([])
@@ -237,6 +238,7 @@ export default function Orders() {
           <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--purple)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PlusIcon /></span>
         </Link>
       </div>
+      <PageBanners page="orders" maxWidth={640} />
 
       <div style={{ padding: '1.2rem', maxWidth: isDesktop ? 640 : 560, margin: '0 auto' }}>
 

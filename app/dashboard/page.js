@@ -88,6 +88,15 @@ export default function Dashboard() {
     load()
   }, [router])
 
+  // Tells the announcement popup (mounted in app/dashboard/layout.js) that the dashboard
+  // has finished loading, so the popup opens over the real page and not over the spinner.
+  useEffect(() => {
+    if (loading) return
+    window.__mdDashReady = true
+    window.dispatchEvent(new Event('md:dashboard-ready'))
+    return () => { window.__mdDashReady = false }
+  }, [loading])
+
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
     setIsDesktop(mq.matches)
